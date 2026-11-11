@@ -14,6 +14,42 @@
 #define NUM_SHOCKWAVES 3 
 
 /* draw a single semi-circular shockwave of a given radius */
+#ifdef GLTRON_AMIGA
+/* GLTron for AmigaOS: the same ring in ONE strip. The original draws 25
+   concentric strips of width SHOCKWAVE_WIDTH / 25 in one colour; they share
+   their edges exactly (same angles, same accumulated radii), so together
+   they cover exactly the strip from the first inner to the last outer
+   radius -- 52 vertices instead of 1,300 a wave. The sines and cosines come
+   from a table built by the same angle accumulation (identical values). */
+static void drawWave(double radius) {
+  static double wave_sin[SHOCKWAVE_SEGMENTS + 1], wave_cos[SHOCKWAVE_SEGMENTS + 1];
+  static int wave_ready;
+  int i, j;
+  double outer;
+  double delta_radius = SHOCKWAVE_WIDTH / SHOCKWAVE_SEGMENTS;
+
+  if(!wave_ready) {
+    double angle = 270.0 * (PI/180);
+    double delta_angle = (180.0 / SHOCKWAVE_SEGMENTS) * (PI/180);
+    for (j = 0; j <= SHOCKWAVE_SEGMENTS; j++) {
+      wave_sin[j] = sin(angle);
+      wave_cos[j] = cos(angle);
+      angle += delta_angle;
+    }
+    wave_ready = 1;
+  }
+  /* the last strip's outer radius, accumulated as the original does */
+  outer = radius;
+  for (i = 0; i < SHOCKWAVE_SEGMENTS; i++)
+    outer += delta_radius;
+  glBegin(GL_QUAD_STRIP);
+  for (j = 0; j <= SHOCKWAVE_SEGMENTS; j++) {
+    glVertex2d(outer * wave_sin[j], outer * wave_cos[j]);
+    glVertex2d(radius * wave_sin[j], radius * wave_cos[j]);
+  }
+  glEnd();
+}
+#else
 static void drawWave(double radius) {
   int i, j;
   double angle;
@@ -34,6 +70,7 @@ static void drawWave(double radius) {
     radius += delta_radius;
   }
 }
+#endif
 
 static void drawShockwaves(float radius) {
   int waves;

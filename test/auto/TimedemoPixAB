@@ -1,0 +1,22 @@
+; TimedemoPixAB -- the same timedemo frames from two builds (GLTronOld,
+; GLTron), dumped by RadeonGL's null card for r200view on the Mac: a change
+; that must not alter the picture is checked pixel by pixel. Frames 150 and
+; 250 (explosions with shockwaves), checker on.
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/td-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunTimedemoExe old150 150 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old150.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new150 150 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new150.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old250 250 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old250.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new250 250 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new250.done
+Type DEV:Test/td-old150.log DEV:Test/td-new150.log DEV:Test/td-old250.log DEV:Test/td-new250.log >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "checker errors" >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

@@ -1,0 +1,16 @@
+; TimedemoCensus -- what GLTron's timedemo asks minigl.library for, frame
+; by frame (RadeonGL's census library, no drawing). For deciding what to
+; send less of; compare runs before and after a change.
+; LIMIT 900
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/census-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunCensus base
+Execute DEV:Test/WaitDone DEV:Test/census-base.done
+Type DEV:Test/census-base.log >>DEV:Test/auto.log
+List DEV:Test/census-#? >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

@@ -285,6 +285,20 @@ void drawModel(Mesh *pMesh, MeshType iType) {
     exit(1);
   }
 
+#ifdef GLTRON_AMIGA
+  /* GLTron for AmigaOS: the model's arrays never change (loaded once,
+     never freed), so they are locked for the whole model -- a
+     minigl.library may then keep them on the card -- and, where the
+     library names it (RadeonGL), marked static: its upload cache then
+     knows them by address instead of reading them every frame. */
+  if(!Amiga_Tune('M')) {
+  if(Amiga_GLStaticArrays()) {
+    glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_NICEST);
+    glHint(GL_RGL_STATIC_INDICES_HINT, GL_NICEST);
+  }
+  glLockArraysEXT(0, pMesh->nVertices);
+  }
+#endif
   for(i = 0; i < pMesh->nMaterials; i++) {
     glMaterialfv(GL_FRONT, GL_AMBIENT,
 		 pMesh->pMaterials[i].ambient);
@@ -300,6 +314,15 @@ void drawModel(Mesh *pMesh, MeshType iType) {
 
     polycount += pMesh->pnFaces[i];
   }
+#ifdef GLTRON_AMIGA
+  if(!Amiga_Tune('M')) {
+  glUnlockArraysEXT();
+  if(Amiga_GLStaticArrays()) {
+    glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_DONT_CARE);
+    glHint(GL_RGL_STATIC_INDICES_HINT, GL_DONT_CARE);
+  }
+  }
+#endif
 
 }
 
@@ -329,27 +352,56 @@ void drawModelExplosion(Mesh *pMesh, float fRadius) {
     glMaterialf(GL_FRONT, GL_SHININESS,
         pMesh->pMaterials[i].shininess);
 
+#ifdef GLTRON_AMIGA
+    if(Amiga_Tune('X')) {   /* measuring aid: GLTron's original code */
+      for(j = 0; j < pMesh->pnFaces[i]; j++) {
+        float *normal, *vertex;
+        normal = pMesh->pNormals + 3 * pMesh->ppIndices[i][3 * j];
+        glPushMatrix();
+        glTranslatef(fRadius * (*(normal + 0) + vectors[j % EXP_VECTORS][0]),
+            fRadius * (*(normal + 1) + vectors[j % EXP_VECTORS][1]),
+            fabsf(fRadius * (*(normal + 2) + vectors[j % EXP_VECTORS][2]) ));
+        glBegin(GL_TRIANGLES);
+        for(k = 0; k < 3; k++) {
+          normal = pMesh->pNormals + 3 * pMesh->ppIndices[i][3 * j + k];
+          vertex = pMesh->pVertices + 3 * pMesh->ppIndices[i][3 * j + k];
+          glNormal3fv(normal);
+          glVertex3fv(vertex);
+        }
+        glEnd();
+        glPopMatrix();
+      }
+      polycount += pMesh->pnFaces[i];
+      continue;
+    }
+#endif
+    /* GLTron for AmigaOS: one glBegin per material. Each triangle used to
+       get its own glPushMatrix/glTranslatef/glBegin/glEnd/glPopMatrix -- a
+       new transform for every triangle, about 1,200 per exploding cycle
+       and frame (most of a minigl.library frame on a 68060). The offset is
+       a translation in model space, M * T(o) * v = M * (v + o), so adding
+       it to the triangle's vertices draws the same triangles; normals do
+       not change under a translation. */
+    glBegin(GL_TRIANGLES);
     for(j = 0; j < pMesh->pnFaces[i]; j++) {
 
       float *normal, *vertex;
+      float ox, oy, oz;
 
       normal = pMesh->pNormals + 3 * pMesh->ppIndices[i][3 * j];
 
-      glPushMatrix();
-      glTranslatef(fRadius * (*(normal + 0) + vectors[j % EXP_VECTORS][0]),
-          fRadius * (*(normal + 1) + vectors[j % EXP_VECTORS][1]),
-          fabsf(fRadius * (*(normal + 2) + vectors[j % EXP_VECTORS][2]) ));
-      glBegin(GL_TRIANGLES);
+      ox = fRadius * (*(normal + 0) + vectors[j % EXP_VECTORS][0]);
+      oy = fRadius * (*(normal + 1) + vectors[j % EXP_VECTORS][1]);
+      oz = fabsf(fRadius * (*(normal + 2) + vectors[j % EXP_VECTORS][2]) );
       for(k = 0; k < 3; k++) {
         normal = pMesh->pNormals + 3 * pMesh->ppIndices[i][3 * j + k];
         vertex = pMesh->pVertices + 3 * pMesh->ppIndices[i][3 * j + k];
 
         glNormal3fv(normal);
-        glVertex3fv(vertex);
+        glVertex3f(vertex[0] + ox, vertex[1] + oy, vertex[2] + oz);
       }
-      glEnd();
-      glPopMatrix();
     }
+    glEnd();
     polycount += pMesh->pnFaces[i];
   }
 }

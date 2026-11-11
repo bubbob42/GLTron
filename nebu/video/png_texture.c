@@ -9,6 +9,44 @@
 
 #define ERR_PREFIX "[load_png_texture] "
 
+#ifdef GLTRON_AMIGA
+/* GLTron for AmigaOS: stb_image decodes (amiga/stb_image_impl.c), no
+ * libpng/zlib. Same result as the libpng loader below: 8 bits a channel,
+ * RGB or RGBA (grey images are widened, palette images expanded), the
+ * bottom row first. */
+#include "thirdparty/stb_image.h"
+
+png_texture* load_png_texture(char *filename) {
+  png_texture *tex;
+  unsigned char *pixels;
+  int x, y, comp, want;
+
+  if(!stbi_info(filename, &x, &y, &comp)) {
+    fprintf(stderr, ERR_PREFIX "can't read %s: %s\n", filename,
+	    stbi_failure_reason());
+    return NULL;
+  }
+  want = (comp == 2 || comp == 4) ? 4 : 3;
+  stbi_set_flip_vertically_on_load(1);
+  pixels = stbi_load(filename, &x, &y, &comp, want);
+  if(pixels == NULL) {
+    fprintf(stderr, ERR_PREFIX "can't decode %s: %s\n", filename,
+	    stbi_failure_reason());
+    return NULL;
+  }
+  tex = (png_texture*) malloc(sizeof(png_texture));
+  if(tex == NULL) {
+    stbi_image_free(pixels);
+    return NULL;
+  }
+  tex->data = pixels;     /* stbi's malloc: free() in unload_png_texture */
+  tex->width = x;
+  tex->height = y;
+  tex->channels = want;
+  return tex;
+}
+
+#else /* !GLTRON_AMIGA */
 #include <png.h>
 
 FILE *f;
@@ -100,6 +138,8 @@ png_texture* load_png_texture(char *filename) {
   fclose(f);
   return tex;
 }
+
+#endif /* !GLTRON_AMIGA */
 
 void unload_png_texture(png_texture *tex) {
   free(tex->data);

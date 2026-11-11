@@ -55,9 +55,9 @@ settings.show_ai_status = 1
 settings.show_scores = 1
 
 -- screen options
-settings.width = 800
-settings.height = 600
-settings.windowMode = 1
+settings.width = 640 -- GLTron for AmigaOS: 640 x 480 on a screen of its own
+settings.height = 480
+settings.windowMode = 0
 
 -- other settings (not available via menu)
 settings.show_gl_logo = 1

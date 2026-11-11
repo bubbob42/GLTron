@@ -1,0 +1,18 @@
+.KEY tag/A,frame/A,exe/A,args/F
+.BRA {
+.KET }
+; RunTimedemoExe -- RunTimedemo with another program in DEV:GLTron (an A/B
+; of two builds): frame {frame} dumped to DEV:Test/td-{tag}-f{frame}.r2d.
+FailAt 1000
+CD DEV:GLTron
+SetEnv RadeonGLLog DEV:Test/td-{tag}-lib.log
+SetEnv RadeonGLDump {frame}
+SetEnv RadeonGLDumpFile DEV:Test/td-{tag}-f{frame}.r2d
+Assign LIBS: DEV:Libs/RadeonGL ADD
+DEV:GLTron/{exe} -T -s {args} >DEV:Test/td-{tag}.log
+Echo "{exe} rc=$RC" >>DEV:Test/td-{tag}.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv RadeonGLDump
+UnSetEnv RadeonGLDumpFile
+Echo >DEV:Test/td-{tag}.done done

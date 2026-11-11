@@ -8,6 +8,12 @@
 
 #define RC_NAME ".gltronrc"
 
+/* GLTron for AmigaOS: the settings beside the program (PROGDIR:) */
+#ifdef GLTRON_AMIGA
+#undef RC_NAME
+#define RC_NAME "GLTron.prefs"
+#endif
+
 /* Win32 port maintained by Andreas Umbach <marvin@dataway.ch> */
 #ifdef WIN32
 #include <windows.h>

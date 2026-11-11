@@ -8,7 +8,9 @@
 #include "Nebu_video.h"
 
 /* dropped support for anything else than libpng */
+#ifndef GLTRON_AMIGA
 #include <png.h>
+#endif
 typedef png_texture texture;
 #define LOAD_TEX(x) load_png_texture(x)
 #define TEX_SUFFIX ".png"

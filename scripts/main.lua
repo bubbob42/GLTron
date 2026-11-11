@@ -16,7 +16,8 @@ RETURN_PROMPT_ESCAPE = 12
 RETURN_PAUSE_ESCAPE = 13
 
 -- enable below to run in timedemo-only mode
-if(nil) then
+-- (GLTron for AmigaOS: the -T switch sets timedemo_only)
+if(timedemo_only) then
 	SetCallback("timedemo")
 	SystemMainLoop()
 	exit()

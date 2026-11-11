@@ -250,6 +250,10 @@ void drawCycle(Player *p, PlayerVisual *pV, int lod, int drawTurn) {
     
     glTranslatef(0, 0, cycle->BBox.vSize.v[2] / 2);
 
+#ifdef GLTRON_AMIGA
+    if(Amiga_Tune('L'))
+      cycle = lightcycle[LC_LOD - 1];
+#endif
     drawModelExplosion(cycle, pV->exp_radius);
   }
   glDisable(GL_BLEND);

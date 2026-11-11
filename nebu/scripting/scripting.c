@@ -187,6 +187,15 @@ void scripting_RunFormat(const char *format, ... ) {
 }
 
 void scripting_RunGC() {
+#ifdef GLTRON_AMIGA
+  /* GLTron for AmigaOS: a FULL collection was forced every frame (the
+     timedemo, the menus, pause) -- 3.5% of a 68060 frame (MEASURED
+     2026-11-11, A4000D PC profile). Every 16th call collects; the
+     garbage of 16 frames is small. */
+  static int calls;
+  if(++calls & 15)
+    return;
+#endif
   lua_setgcthreshold(L, 0);
 }
 

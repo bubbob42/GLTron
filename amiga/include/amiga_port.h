@@ -1,0 +1,57 @@
+/*
+ * amiga_port.h -- GLTron for AmigaOS: forced into every source file
+ * (Makefile: -include amiga/include/amiga_port.h).
+ *
+ * exit(): GLTron calls exit() from many places (fatal errors, the end of
+ * the credits). The game runs on a stack of its own (amiga/main_amiga.c);
+ * Amiga_Exit() closes the GL context and minigl.library, then jumps back to
+ * that stack's base, where main() frees it and returns to libnix. A plain
+ * exit() from the swapped stack would leave the GL screen open and the
+ * stack allocated.
+ *
+ * Copyright (C) 2026 Marcus Gerards. Part of GLTron for AmigaOS; licensed
+ * like GLTron itself: GNU GPL version 2 or later (see COPYING).
+ */
+
+#ifndef GLTRON_AMIGA_PORT_H
+#define GLTRON_AMIGA_PORT_H
+
+#ifndef GLTRON_AMIGA
+#define GLTRON_AMIGA 1
+#endif
+
+#ifdef __GNUC__
+void Amiga_Exit(int rc) __attribute__((noreturn));
+#else
+void Amiga_Exit(int rc);
+#endif
+
+#ifndef GLTRON_AMIGA_REAL_EXIT
+#define exit(rc) Amiga_Exit(rc)
+#endif
+
+/* GLTron writes its log lines to stdout and stderr alike; on the Amiga they
+ * are one stream, in order, that one redirection (or the console) gets. */
+#include <stdio.h>
+#undef stderr
+#define stderr stdout
+
+/* SDL_Delay */
+void Amiga_Delay(unsigned int ms);
+
+/* the GL context is up (amiga/video_amiga.c) */
+int Amiga_VideoOpen(void);
+/* close the GL context and minigl.library, if open (exit paths) */
+void Amiga_VideoShutdown(void);
+/* stop AHI, free samples (exit paths) */
+void Amiga_AudioShutdown(void);
+/* joystick ports back to the mouse (exit paths) */
+void Amiga_InputShutdown(void);
+
+/* with the variable GLTronProfile=<file>: sample the program counter from
+ * here to Amiga_ProfStop (the timedemo), RadeonGL's tools/profile.py
+ * reads the file (amiga/prof_amiga.c) */
+void Amiga_ProfStart(void);
+void Amiga_ProfStop(void);
+
+#endif /* GLTRON_AMIGA_PORT_H */

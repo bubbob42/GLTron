@@ -1,0 +1,25 @@
+.KEY tag/A,frame/A,args/F
+.BRA {
+.KET }
+; RunTimedemo -- GLTron's timedemo once (-T: play it, print its fps, quit)
+; with the RadeonGL minigl.library in DEV:Libs/RadeonGL (added to LIBS: for
+; this run only; under FS-UAE it runs its null card: every packet the GPU
+; would read is checked, nothing is drawn). Frame {frame} is dumped to
+; DEV:Test/td-{tag}-f{frame}.r2d (on the Mac: RadeonGL's
+; build/host/r200view <file> out.ppm). GLTron's text goes to
+; DEV:Test/td-{tag}.log, the library's summary to DEV:Test/td-{tag}-lib.log,
+; a done marker when it is over. -s: no sound.
+FailAt 1000
+CD DEV:GLTron
+SetEnv RadeonGLLog DEV:Test/td-{tag}-lib.log
+SetEnv RadeonGLDump {frame}
+SetEnv RadeonGLDumpFile DEV:Test/td-{tag}-f{frame}.r2d
+Assign LIBS: DEV:Libs/RadeonGL ADD
+Version LIBS:minigl.library FULL >DEV:Test/td-{tag}.log
+DEV:GLTron/GLTron -T -s {args} >>DEV:Test/td-{tag}.log
+Echo "GLTron rc=$RC" >>DEV:Test/td-{tag}.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv RadeonGLDump
+UnSetEnv RadeonGLDumpFile
+Echo >DEV:Test/td-{tag}.done done

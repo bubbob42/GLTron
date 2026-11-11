@@ -2,7 +2,9 @@
 #include "filesystem/path.h"
 #include "Nebu_filesystem.h"
 
+#ifndef GLTRON_AMIGA
 #include <png.h>
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +23,7 @@ typedef struct {
   unsigned char *pixmap;
 } screenshot_info_t;
 
+#ifndef GLTRON_AMIGA
 static FILE *fp;
 
 static void user_write_data(png_structp png_ptr,
@@ -81,6 +84,8 @@ static int writePixmapToPng(screenshot_info_t *screenshot, char *fname) {
   return 0;
 }
 
+#endif /* !GLTRON_AMIGA */
+
 /*
     getNextFilename - find the next free filename in series.
  */
@@ -112,6 +117,7 @@ static int captureScreenToPixmap(screenshot_info_t *img, Visual *display) {
   return 0;
 }
 
+#ifndef GLTRON_AMIGA
 void doPngScreenShot(Visual *display) {
   screenshot_info_t screenshot;
   static int last_png_num; /* store last free file index. */
@@ -132,6 +138,8 @@ void doPngScreenShot(Visual *display) {
     free(path);
   }
 }
+
+#endif /* !GLTRON_AMIGA */
 
 void doBmpScreenShot(Visual *display) {
   screenshot_info_t screenshot;
@@ -156,3 +164,9 @@ void doBmpScreenShot(Visual *display) {
   }
 }
 
+#ifdef GLTRON_AMIGA
+/* GLTron for AmigaOS has no libpng: a PNG shot is written as a BMP */
+void doPngScreenShot(Visual *display) {
+  doBmpScreenShot(display);
+}
+#endif

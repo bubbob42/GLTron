@@ -34,7 +34,13 @@ void initDirectories(void) {
   else
     sprintf(snapshots_dir, "%s%s", getHome(), SNAP_DIR + 1);
 
-#ifdef LOCAL_DATA
+#if defined(GLTRON_AMIGA)
+  /* GLTron for AmigaOS: everything beside the program */
+  sprintf(data_dir, "PROGDIR:data");
+  sprintf(art_dir, "PROGDIR:art");
+  sprintf(scripts_dir, "PROGDIR:scripts");
+  sprintf(music_dir, "PROGDIR:music");
+#elif defined(LOCAL_DATA)
   #ifdef macintosh
   sprintf(data_dir, ":data");
   sprintf(art_dir, ":art");
@@ -85,9 +91,25 @@ char* getPath( int eLocation, const char *filename) {
   return NULL;
 }
 
+#ifdef GLTRON_AMIGA
+/* AmigaDOS: a '/' right after a volume or assign ("PROGDIR:/x") means the
+ * PARENT drawer -- join "PROGDIR:" and a name without it */
+static void joinPath(char *path, const char *dir, const char *name) {
+  size_t n = strlen(dir);
+  if(n > 0 && (dir[n - 1] == ':' || dir[n - 1] == '/'))
+    sprintf(path, "%s%s", dir, name);
+  else
+    sprintf(path, "%s%c%s", dir, SEPARATOR, name);
+}
+#endif
+
 char* getPossiblePath( int eLocation, const char *filename ) {
   char *path = malloc( PATH_MAX );
+#ifdef GLTRON_AMIGA
+  joinPath(path, getDirectory( eLocation ), filename);
+#else
   sprintf(path, "%s%c%s", getDirectory( eLocation ), SEPARATOR, filename);
+#endif
   return path;
 }
 

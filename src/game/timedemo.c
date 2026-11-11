@@ -125,14 +125,23 @@ void initTimedemo(void) {
   SystemHidePointer();
   SystemWarpPointer(MOUSE_ORIG_X, MOUSE_ORIG_Y);
   game2->time.offset = SystemGetElapsedTime() - game2->time.current;
+#ifdef GLTRON_AMIGA
+	Amiga_ProfStart(); /* GLTronProfile=<file>: a PC profile of the timedemo */
+#endif
 }
 
 void exitTimedemo(void) {
 	int dt = SystemGetElapsedTime() - startTime;
+#ifdef GLTRON_AMIGA
+	Amiga_ProfStop();
+#endif
 	if(dt) {
 		displayMessage(TO_STDERR | TO_CONSOLE, 
 									 "timedemo FPS: %.2f\n", 
 									 (float) frames / dt * 1000.0f);
+#ifdef GLTRON_AMIGA
+		displayMessage(TO_STDERR, "timedemo: %d frames in %d ms\n", frames, dt);
+#endif
 		// displayMessage(TO_STDERR | TO_CONSOLE, "timedemo FPS: %.2f (%d frames in %f seconds)\n", (float) frames / dt * 1000.0f, frames, dt / 1000.0f);
 	}
 	else {

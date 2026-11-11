@@ -1,0 +1,26 @@
+; TimedemoNull -- milestone 1: GLTron starts on minigl.library, loads its
+; scripts, art and models, plays the timedemo and quits cleanly. RadeonGL
+; 0.11 with the null card under FS-UAE: the packet checker sees every
+; command; frame 200 is dumped for r200view. 640 x 480 (the default) and
+; 320 x 240 (-1).
+; Needs: gmake (dist/GLTron) and dist/Libs/RadeonGL/minigl.library.
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/td-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Echo "=== 640 x 480 ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunTimedemo 640 200
+Execute DEV:Test/WaitDone DEV:Test/td-640.done
+Type DEV:Test/td-640.log >>DEV:Test/auto.log
+Type DEV:Test/td-640-lib.log >>DEV:Test/auto.log
+Echo "=== 320 x 240 ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunTimedemo 320 200 -1
+Execute DEV:Test/WaitDone DEV:Test/td-320.done
+Type DEV:Test/td-320.log >>DEV:Test/auto.log
+Type DEV:Test/td-320-lib.log >>DEV:Test/auto.log
+List DEV:GLTron >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

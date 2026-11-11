@@ -1,0 +1,6 @@
+# GLTron for AmigaOS: generated files
+build/
+dist/
+build.log
+fsuae/local/
+build-glcheck.log

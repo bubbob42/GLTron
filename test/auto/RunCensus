@@ -1,0 +1,17 @@
+.KEY tag/A,args/F
+.BRA {
+.KET }
+; RunCensus -- GLTron's timedemo once against RadeonGL's census
+; minigl.library (DEV:Libs/Census: counts every GL call per frame, draws
+; nothing). It writes DEV:Test/census-{tag}.csv (one line per frame) and
+; -slots.csv (calls per dispatch slot); RadeonGL's tools/census.py reads
+; them. GLTron's text: DEV:Test/census-{tag}.log.
+FailAt 1000
+CD DEV:GLTron
+SetEnv MiniGLCensus DEV:Test/census-{tag}
+Assign LIBS: DEV:Libs/Census ADD
+DEV:GLTron/GLTron -T -s {args} >DEV:Test/census-{tag}.log
+Echo "census {tag} rc=$RC" >>DEV:Test/census-{tag}.log
+Assign LIBS: DEV:Libs/Census REMOVE
+UnSetEnv MiniGLCensus
+Echo >DEV:Test/census-{tag}.done done

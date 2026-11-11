@@ -63,7 +63,31 @@ void trailRender(TrailMesh *pMesh) {
 
 	checkGLError("texcoord pointer");
 
+#ifdef GLTRON_AMIGA
+	/* GLTron for AmigaOS: locked, so a minigl.library may stream the
+	   trail from the card (RadeonGL draws only locked arrays there); the
+	   vertex count is the largest index + 1 */
+	{
+		unsigned int k, nv = 0;
+		for(k = 0; k < pMesh->iUsed; k++)
+			if(pMesh->pIndices[k] >= nv)
+				nv = pMesh->pIndices[k] + 1;
+		/* RadeonGL: the trail's bytes are new each frame -- no hashing,
+		   no upload-cache place (GL_RGL_dynamic_arrays) */
+		int dyn = Amiga_GLDynamicArrays() && !Amiga_Tune('Y');
+		if(dyn)
+			glHint(GL_RGL_DYNAMIC_ARRAYS_HINT, GL_NICEST);
+		if(!Amiga_Tune('T'))
+			glLockArraysEXT(0, nv);
+		glDrawElements(GL_TRIANGLES, pMesh->iUsed, GL_UNSIGNED_SHORT, pMesh->pIndices);
+		if(!Amiga_Tune('T'))
+			glUnlockArraysEXT();
+		if(dyn)
+			glHint(GL_RGL_DYNAMIC_ARRAYS_HINT, GL_DONT_CARE);
+	}
+#else
 	glDrawElements(GL_TRIANGLES, pMesh->iUsed, GL_UNSIGNED_SHORT, pMesh->pIndices);
+#endif
 	glDisableClientState(GL_VERTEX_ARRAY);
 	glDisableClientState(GL_NORMAL_ARRAY);
 	glDisableClientState(GL_TEXTURE_COORD_ARRAY);

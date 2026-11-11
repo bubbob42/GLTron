@@ -136,6 +136,11 @@ void parse_args(int argc, const char *argv[]) {
 				case 'C': setSettingi("show_ai_status", 1); break;
 				case 'i': setSettingi("windowMode", 1); break;
 				case 'O': setSettingi("softwareRendering", 1); break;
+#ifdef GLTRON_AMIGA
+				/* GLTron for AmigaOS: run the timedemo once, print its fps,
+				   quit (scripts/main.lua) -- for unattended tests */
+				case 'T': scripting_Run("timedemo_only = 1"); break;
+#endif
 				case '1': /* default is 4 */
 					setSettingi("width", 320);
 					setSettingi("height", 240);
