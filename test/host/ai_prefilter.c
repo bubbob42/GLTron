@@ -8,7 +8,9 @@
  * random plus adversarial walls are thrown at it: short ones, zero length,
  * tilted (a crash leaves a segment slightly off its axis), long and nearly
  * parallel, ends right at the margin.  It also reports the largest error
- * seen: how far beyond the true geometry an accepted hit lay.
+ * seen: how far beyond the true geometry an accepted hit lay.  And
+ * segment2_RaysMayHit (four rays from one point, the AI's) must answer
+ * as RayMisses does for each ray.
  *
  *   cc -std=gnu99 -O0 -ffp-contract=off -DGLTRON_AMIGA -Inebu/include \
  *      test/host/ai_prefilter.c nebu/base/vector.c -lm -o build/ai_prefilter
@@ -44,7 +46,7 @@ int main(int argc, char **argv)
 	float gs = 720.0f;
 	float R = gs + 1.0f;
 	float margin = R * R / 16384.0f;
-	long n, skipped = 0, accepted = 0, bad = 0;
+	long n, skipped = 0, accepted = 0, bad = 0, mask_bad = 0;
 	double worst = 0;
 	int kind_count[8] = { 0 };
 
@@ -164,6 +166,31 @@ int main(int argc, char **argv)
 			}
 		}
 
+		/* segment2_RaysMayHit (the AI's four rays from one point at once)
+		   must give RayMisses' answer for each of them */
+		{
+			segment2 rays[4];
+			float best[4], *pbest[4];
+			int k, may, l = (d + 3) % 4, r = (d + 1) % 4;
+			for(k = 0; k < 4; k++) {
+				rays[k].vStart = ray.vStart;
+				best[k] = urand() < 0.3 ? FLT_MAX : frange(0, gs);
+				pbest[k] = best + k;
+			}
+			rays[0].vDirection.v[0] = dirsX[d]; rays[0].vDirection.v[1] = dirsY[d];
+			rays[1].vDirection.v[0] = dirsX[l]; rays[1].vDirection.v[1] = dirsY[l];
+			rays[2].vDirection.v[0] = dirsX[r]; rays[2].vDirection.v[1] = dirsY[r];
+			rays[3].vDirection.v[0] = dirsX[l] - dirsX[d];
+			rays[3].vDirection.v[1] = dirsY[l] - dirsY[d];
+			vec2Normalize(&rays[3].vDirection, &rays[3].vDirection);
+			may = segment2_RaysMayHit(rays, 4, &wall, pbest, margin);
+			for(k = 0; k < 4; k++)
+				if(!(may & (1 << k)) != !!segment2_RayMisses(rays + k, &wall, best[k], margin)) {
+					mask_bad++;
+					if(mask_bad <= 10)
+						printf("RAYSMAYHIT DIFFERS: ray %d\n", k);
+				}
+		}
 		skip = segment2_RayMisses(&ray, &wall, tmax, margin);
 		hit = segment2_Intersect(&v, &t1, &t2, &ray, &wall) &&
 			t1 > 0 && t1 < tmax && t2 >= 0 && t2 <= 1;
@@ -217,5 +244,6 @@ int main(int argc, char **argv)
 	       cases, kind_count[0], kind_count[1], kind_count[2], kind_count[3],
 	       kind_count[4], kind_count[5], kind_count[6], kind_count[7],
 	       skipped, accepted, worst, bad);
-	return bad != 0;
+	printf("segment2_RaysMayHit: %ld answers different from RayMisses\n", mask_bad);
+	return bad != 0 || mask_bad != 0;
 }

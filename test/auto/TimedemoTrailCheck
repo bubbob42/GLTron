@@ -1,0 +1,34 @@
+; TimedemoTrailCheck -- GLTronNew plays the timedemo once with
+; GLTronTune=J: every frame each trail's kept mesh (trail_geometry.c) is
+; compared byte for byte with a whole new build, as GLTron made it; the
+; counts at the end. Then once with GLTronTune=KU (trails whole and
+; dynamic, shadows untextured: 0.2's way) and once as it is, for the
+; library's stream and cache counts side by side.
+; LIMIT 900
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:GLTron/GLTron.prefs
+CD DEV:GLTron
+Assign LIBS: DEV:Libs/RadeonGL ADD
+SetEnv RadeonGLLog DEV:Test/td-trailJ-lib.log
+SetEnv GLTronTune J
+DEV:GLTron/GLTronNew -T -s >DEV:Test/td-trailJ.log
+Echo "GLTronNew J rc=$RC" >>DEV:Test/td-trailJ.log
+SetEnv RadeonGLLog DEV:Test/td-trailK-lib.log
+SetEnv GLTronTune KU
+DEV:GLTron/GLTronNew -T -s >DEV:Test/td-trailK.log
+Echo "GLTronNew KU rc=$RC" >>DEV:Test/td-trailK.log
+UnSetEnv GLTronTune
+SetEnv RadeonGLLog DEV:Test/td-trail-lib.log
+DEV:GLTron/GLTronNew -T -s >DEV:Test/td-trail.log
+Echo "GLTronNew rc=$RC" >>DEV:Test/td-trail.log
+UnSetEnv RadeonGLLog
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+Type DEV:Test/td-trailJ.log DEV:Test/td-trailK.log DEV:Test/td-trail.log >>DEV:Test/auto.log
+Search DEV:Test/td-trail#?-lib.log "dwords:" >>DEV:Test/auto.log
+Search DEV:Test/td-trail#?-lib.log "stream bytes" >>DEV:Test/auto.log
+Search DEV:Test/td-trail#?-lib.log "upload cache" >>DEV:Test/auto.log
+Search DEV:Test/td-trail#?-lib.log "checker errors" >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

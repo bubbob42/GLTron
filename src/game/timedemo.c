@@ -147,6 +147,7 @@ void exitTimedemo(void) {
 			displayMessage(TO_STDERR, "timedemo: %lu explosion fragments, %lu outside the view\n",
 										 faces, culled);
 		}
+		Amiga_TrailStats();
 #endif
 		// displayMessage(TO_STDERR | TO_CONSOLE, "timedemo FPS: %.2f (%d frames in %f seconds)\n", (float) frames / dt * 1000.0f, frames, dt / 1000.0f);
 	}

@@ -53,5 +53,7 @@ float segment2_Length(const segment2 *s);
 #ifdef GLTRON_AMIGA
 int segment2_RayMisses(const segment2 *ray, const segment2 *wall,
 											 float tmax, float margin);
+int segment2_RaysMayHit(const segment2 *rays, int n, const segment2 *wall,
+												float *const *tmax, float margin);
 #endif
 #endif

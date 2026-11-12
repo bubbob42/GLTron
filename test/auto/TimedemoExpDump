@@ -1,0 +1,20 @@
+; TimedemoExpDump -- GLTronDump (gmake expdump) plays the timedemo once on
+; RadeonGL's null card and writes every explosion's view test to
+; DEV:Test/expdump.bin for tools/exp_cull.py on the Mac.
+; LIMIT 900
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/expdump.bin
+Delete >NIL: DEV:GLTron/GLTron.prefs
+CD DEV:GLTron
+SetEnv RadeonGLLog DEV:Test/td-dump-lib.log
+Assign LIBS: DEV:Libs/RadeonGL ADD
+DEV:GLTron/GLTronDump -T -s >DEV:Test/td-dump.log
+Echo "GLTronDump rc=$RC" >>DEV:Test/td-dump.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+UnSetEnv RadeonGLLog
+Type DEV:Test/td-dump.log >>DEV:Test/auto.log
+List DEV:Test/expdump.bin >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

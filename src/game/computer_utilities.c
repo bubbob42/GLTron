@@ -59,12 +59,18 @@ void ai_getDistances(int player, AI_Distances *distances) {
 	   the coordinates */
 	float R = game2->rules.grid_size + 1.0f;
 	float margin = R * R / 16384.0f;
+	float *best[eMax];
 	if(Amiga_Tune('A'))               /* measuring: every segment tested */
 		margin = FLT_MAX;
-#define AI_MAY_HIT(ray, best) \
-	!segment2_RayMisses(segments + (ray), wall, *(best), margin) &&
+	best[eFront] = front;
+	best[eLeft] = left;
+	best[eRight] = right;
+	best[eBackleft] = backleft;
+	/* the four rays start at one point: one call per segment answers for
+	   all of them (segment2_RaysMayHit) */
+#define AI_MAY_HIT(ray, nearest) (may & (1 << (ray))) &&
 #else
-#define AI_MAY_HIT(ray, best)
+#define AI_MAY_HIT(ray, nearest)
 #endif
 
 	getPositionFromIndex(vPos.v + 0, vPos.v + 1, player);
@@ -96,8 +102,14 @@ void ai_getDistances(int player, AI_Distances *distances) {
 
 		for(j = 0; j < game->player[i].data->trailOffset + 1; j++) {
 			float t1, t2;
+#ifdef GLTRON_AMIGA
+			int may;
+#endif
 			if(i == player && j == game->player[i].data->trailOffset)
 				break;
+#ifdef GLTRON_AMIGA
+			may = segment2_RaysMayHit(segments, eMax, wall, best, margin);
+#endif
 			if(AI_MAY_HIT(eFront, front)
 				 segment2_Intersect(&v, &t1, &t2, segments + eFront, wall) &&
 				 t1 > 0 && t1 < *front && t2 >= 0 && t2 <= 1)

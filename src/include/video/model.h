@@ -48,9 +48,17 @@ typedef struct {
   GLfloat *pShadowVertices;
   GLshort *pShadowIndices;
   int nShadowVertices, nShadowIndices;
-  /* the explosion's view test (drawModelExplosion): per face, material
-     after material, its centre and the radius around it (x y z r); the
-     longest normal */
+  /* ... and for RadeonGL 0.11, which keeps a static array on the card only
+     in a lit or a textured layout: per position a black opaque colour (A R
+     G B bytes FF 00 00 00) and texture coordinates 0 0 (drawModelShadow) */
+  GLubyte *pShadowArgb;
+  GLfloat *pShadowST;
+  /* the explosion (drawModelExplosion): per face, material after material,
+     EXP_FACE_FLOATS floats -- its centre, the view test's limit (minus the
+     radius around the centre and the margin), the direction it flies (its
+     first normal plus GLTron's offset vector), one unused; the longest
+     normal */
+#define EXP_FACE_FLOATS 8
   GLfloat *pFaceSpheres;
   float fMaxNormal;
 #endif

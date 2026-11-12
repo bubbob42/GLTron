@@ -7,6 +7,7 @@ enum {
 };
 
 int cmpdir(segment2 *line1, segment2 *line2);
+void storeColor(TrailMesh *pMesh, int offset, PlayerVisual *pV, int type);
 
 void float2ubyte(unsigned char* pubColor, float *pfColor) {
 	pubColor[0] = (unsigned char)(pfColor[0] * 255.0f);
@@ -16,28 +17,37 @@ void float2ubyte(unsigned char* pubColor, float *pfColor) {
 }
 		 
 #ifdef GLTRON_AMIGA
-int trailMeshScratch(TrailMesh *pMesh) {
-	static vec3 *v, *n;
-	static unsigned char *c;
-	static vec2 *t;
-	static unsigned short *ix;
-	if(v == NULL) {
-		v = (vec3*) malloc(1000 * sizeof(vec3));
-		n = (vec3*) malloc(1000 * sizeof(vec3));
-		c = (unsigned char*) malloc(1000 * 4 * sizeof(float));
-		t = (vec2*) malloc(1000 * sizeof(vec2));
-		ix = (unsigned short*) malloc(1000 * 2);
-		if(v == NULL || n == NULL || c == NULL || t == NULL || ix == NULL) {
-			free(v); free(n); free(c); free(t); free(ix);
-			v = n = NULL; c = NULL; t = NULL; ix = NULL;
-			return 0;
-		}
+/* the buffers of one trail mesh: room for every closed segment the trail
+   array can hold (MAX_TRAIL) with four vertices and six indices each -- a
+   turn starts new vertices -- plus the live end and the bow. GLTron's own
+   1,000 shorts of indices ran out at about 154 segments and wrote past the
+   buffer. 0 = no memory (nothing kept). */
+static int trailMeshAlloc(TrailMesh *m) {
+	memset(m, 0, sizeof(*m));
+	m->pVertices = (vec3*) malloc(TRAIL_MESH_VERTICES * sizeof(vec3));
+	m->pNormals = (vec3*) malloc(TRAIL_MESH_VERTICES * sizeof(vec3));
+	m->pColors = (unsigned char*) malloc(TRAIL_MESH_VERTICES * 4);
+	m->pTexCoords = (vec2*) malloc(TRAIL_MESH_VERTICES * sizeof(vec2));
+	m->pIndices = (unsigned short*) malloc(TRAIL_MESH_INDICES * sizeof(unsigned short));
+	if(m->pVertices == NULL || m->pNormals == NULL || m->pColors == NULL ||
+	   m->pTexCoords == NULL || m->pIndices == NULL) {
+		free(m->pVertices); free(m->pNormals); free(m->pColors);
+		free(m->pTexCoords); free(m->pIndices);
+		memset(m, 0, sizeof(*m));
+		return 0;
 	}
-	pMesh->pVertices = v;
-	pMesh->pNormals = n;
-	pMesh->pColors = c;
-	pMesh->pTexCoords = t;
-	pMesh->pIndices = ix;
+	return 1;
+}
+
+int trailMeshScratch(TrailMesh *pMesh) {
+	static TrailMesh scratch;
+	static int ready;
+	if(!ready) {
+		if(!trailMeshAlloc(&scratch))
+			return 0;
+		ready = 1;
+	}
+	*pMesh = scratch;
 	pMesh->iUsed = 0;
 	return 1;
 }
@@ -46,12 +56,41 @@ int trailMeshScratch(TrailMesh *pMesh) {
 #ifdef GLTRON_AMIGA
 unsigned long amiga_trail_frame;
 
+static void trailSegments(Player *pPlayer, PlayerVisual *pV, TrailMesh *pMesh,
+													int from, int to, int *pv, int *pi, float *pfTotal);
+static void trailEnd(Player *pPlayer, PlayerVisual *pV, TrailMesh *pMesh,
+										 int *pv, int *pi, float fTotalLength);
+static int trailClosed(Data *pData);
+static void trailCheck(Player *pPlayer, PlayerVisual *pV, TrailMesh *pKept, int nv);
+
+/* One player's trail mesh, kept from frame to frame. The closed segments
+   (0 .. trailOffset - 1) never change once a turn has closed them, so they
+   stay built and only new ones are added; the live end (the segment the
+   cycle draws now, its bright tip) and the bow are built new every frame
+   after them. Each closed segment is written by the same code with the
+   same values as a whole new build would use (fTotalLength carried on), so
+   the bytes are the same. The kept part is checked every frame: the
+   segments it was built from (a copy), the trail's height (it sinks after
+   a crash) and its colour bytes; any difference -- a new round, a sinking
+   trail, other settings -- builds it again under a new tag. */
+typedef struct {
+	TrailMesh m;
+	segment2 *pKept;        /* trails[0 .. nKept - 1] as built */
+	int nKept;              /* closed segments kept */
+	int vKept, iKept;       /* their vertices and indices */
+	float fTotal;           /* fTotalLength after them */
+	float fHeight;          /* the trail_height they were built at */
+	unsigned char color[4]; /* their colour bytes */
+	unsigned long stamp;
+	int ready;
+} TrailCache;
+
 int trailMeshCached(Player *pPlayer, PlayerVisual *pV, TrailMesh *pMesh) {
-	static TrailMesh cache[PLAYERS];
-	static unsigned long stamp[PLAYERS];
-	static int ready[PLAYERS];
+	static TrailCache cache[PLAYERS];
+	static unsigned long tag = 0x54524c00UL;   /* "TRL": RadeonGL's arrays
+	                                              tag for a kept part */
 	int i = (int) (pPlayer - game->player);
-	TrailMesh *c;
+	TrailCache *c;
 
 	if(i < 0 || i >= PLAYERS) {
 		/* not one of game->player: build it here, no reuse */
@@ -63,31 +102,122 @@ int trailMeshCached(Player *pPlayer, PlayerVisual *pV, TrailMesh *pMesh) {
 		return 1;
 	}
 	c = &cache[i];
-	if(!ready[i]) {
-		c->pVertices = (vec3*) malloc(1000 * sizeof(vec3));
-		c->pNormals = (vec3*) malloc(1000 * sizeof(vec3));
-		c->pColors = (unsigned char*) malloc(1000 * 4 * sizeof(float));
-		c->pTexCoords = (vec2*) malloc(1000 * sizeof(vec2));
-		c->pIndices = (unsigned short*) malloc(1000 * 2);
-		if(c->pVertices == NULL || c->pNormals == NULL || c->pColors == NULL
-		   || c->pTexCoords == NULL || c->pIndices == NULL) {
-			free(c->pVertices); free(c->pNormals); free(c->pColors);
-			free(c->pTexCoords); free(c->pIndices);
-			memset(c, 0, sizeof(*c));
+	if(!c->ready) {
+		if(!trailMeshAlloc(&c->m))
+			return 0;
+		c->pKept = (segment2*) malloc(MAX_TRAIL * sizeof(segment2));
+		if(c->pKept == NULL) {
+			free(c->m.pVertices); free(c->m.pNormals); free(c->m.pColors);
+			free(c->m.pTexCoords); free(c->m.pIndices);
+			memset(&c->m, 0, sizeof(c->m));
 			return 0;
 		}
-		ready[i] = 1;
-		stamp[i] = amiga_trail_frame - 1;
+		c->nKept = 0;
+		c->vKept = c->iKept = 0;
+		c->fTotal = 0;
+		c->fHeight = -1;
+		c->ready = 1;
+		c->stamp = amiga_trail_frame - 1;
 	}
-	if(stamp[i] != amiga_trail_frame) {
-		int vOffset = 0, iOffset = 0;
-		c->iUsed = 0;
-		trailGeometry(pPlayer, pV, c, &vOffset, &iOffset);
-		bowGeometry(pPlayer, pV, c, &vOffset, &iOffset);
-		stamp[i] = amiga_trail_frame;
+	if(c->stamp != amiga_trail_frame) {
+		Data *pData = pPlayer->data;
+		int to = trailClosed(pData);
+		int keep, v, ix;
+		float tot;
+		unsigned char col[8];
+		TrailMesh probe;
+
+		/* the colour bytes storeColor writes for a trail vertex */
+		probe.pColors = col;
+		storeColor(&probe, 0, pV, COLOR_TRAIL);
+		keep = !Amiga_Tune('K') && c->nKept <= to &&
+			c->fHeight == pData->trail_height && memcmp(c->color, col, 4) == 0 &&
+			memcmp(c->pKept, pData->trails, c->nKept * sizeof(segment2)) == 0;
+		if(!keep) {
+			c->nKept = 0;
+			c->vKept = c->iKept = 0;
+			c->fTotal = 0;
+			c->fHeight = pData->trail_height;
+			memcpy(c->color, col, 4);
+			c->m.ulTag = ++tag;
+		}
+		/* kept as it stood last frame: RadeonGL may keep it too */
+		c->m.bKeptStatic = keep && c->nKept > 0;
+		if(to > c->nKept) {
+			v = c->vKept;
+			ix = c->iKept;
+			tot = c->fTotal;
+			trailSegments(pPlayer, pV, &c->m, c->nKept, to, &v, &ix, &tot);
+			memcpy(c->pKept + c->nKept, pData->trails + c->nKept,
+						 (to - c->nKept) * sizeof(segment2));
+			c->nKept = to;
+			c->vKept = v;
+			c->iKept = ix;
+			c->fTotal = tot;
+		}
+		c->m.iKept = c->iKept;
+		c->m.nKept = c->vKept;
+		v = c->vKept;
+		ix = c->iKept;
+		trailEnd(pPlayer, pV, &c->m, &v, &ix, c->fTotal);
+		c->m.iUsed = ix;
+		bowGeometry(pPlayer, pV, &c->m, &v, &ix);
+		c->stamp = amiga_trail_frame;
+		/* GLTronTune=J (a check, slow): the kept mesh against a whole new
+		   build of the same trail, byte for byte */
+		if(Amiga_Tune('J'))
+			trailCheck(pPlayer, pV, &c->m, v);
 	}
-	*pMesh = *c;
+	*pMesh = c->m;
 	return 1;
+}
+
+static unsigned long trail_checked, trail_check_bad, trail_kept_static;
+static unsigned long trail_kept_sum, trail_kept_max, trail_kept_long, trail_vert_sum;
+
+/* the trail check (GLTronTune=J): the whole trail built into the scratch
+   buffers as GLTron did, compared with the kept mesh (nv vertices) */
+static void trailCheck(Player *pPlayer, PlayerVisual *pV, TrailMesh *pKept, int nv) {
+	TrailMesh m;
+	int vOffset = 0, iOffset = 0;
+
+	if(!trailMeshScratch(&m))
+		return;
+	trailGeometry(pPlayer, pV, &m, &vOffset, &iOffset);
+	bowGeometry(pPlayer, pV, &m, &vOffset, &iOffset);
+	trail_checked++;
+	trail_vert_sum += nv;
+	if(pKept->bKeptStatic) {
+		trail_kept_static++;
+		trail_kept_sum += pKept->nKept;
+		if(pKept->nKept > trail_kept_max)
+			trail_kept_max = pKept->nKept;
+		if(pKept->nKept >= 64)
+			trail_kept_long++;
+	}
+	if(vOffset != nv || m.iUsed != pKept->iUsed ||
+	   memcmp(m.pVertices, pKept->pVertices, nv * sizeof(vec3)) != 0 ||
+	   memcmp(m.pNormals, pKept->pNormals, nv * sizeof(vec3)) != 0 ||
+	   memcmp(m.pTexCoords, pKept->pTexCoords, nv * sizeof(vec2)) != 0 ||
+	   memcmp(m.pColors, pKept->pColors, nv * 4) != 0 ||
+	   memcmp(m.pIndices, pKept->pIndices, m.iUsed * sizeof(unsigned short)) != 0) {
+		trail_check_bad++;
+		if(trail_check_bad <= 5)
+			fprintf(stderr, "[trail] frame %lu player %d: kept mesh differs\n",
+							amiga_trail_frame, (int) (pPlayer - game->player));
+	}
+}
+
+void Amiga_TrailStats(void) {
+	if(trail_checked) {
+		fprintf(stderr, "[trail] check: %lu meshes, %lu differ\n",
+						trail_checked, trail_check_bad);
+		fprintf(stderr, "[trail] %lu vertices a mesh; %lu kept unchanged from the frame "
+						"before, %lu kept vertices on average, at most %lu, %lu of them with "
+						"64 or more\n", trail_vert_sum / trail_checked, trail_kept_static,
+						trail_kept_static ? trail_kept_sum / trail_kept_static : 0,
+						trail_kept_max, trail_kept_long);
+	}
 }
 #endif
 
@@ -210,6 +340,125 @@ int cmpdir(segment2 *s1, segment2 *s2) {
 	return 1;
 }
 
+#ifdef GLTRON_AMIGA
+/* the closed segments the mesh can hold: the trail array's (MAX_TRAIL;
+   trailOffset itself is never bounded upstream) */
+static int trailClosed(Data *pData) {
+	int to = pData->trailOffset;
+	if(to > MAX_TRAIL - 1)
+		to = MAX_TRAIL - 1;
+	if(to < 0)
+		to = 0;
+	return to;
+}
+
+/* trailGeometry in two parts, so trailMeshCached can keep the closed
+   segments: segments from .. to - 1 at *pv, *pi, fTotalLength carried in
+   *pfTotal (GLTron's loop, unchanged) ... */
+static void trailSegments(Player *pPlayer, PlayerVisual *pV, TrailMesh *pMesh,
+													int from, int to, int *pv, int *pi, float *pfTotal) {
+	Data *pData = pPlayer->data;
+	int curVertex = *pv, curIndex = *pi;
+	int i;
+	float fTotalLength = *pfTotal;
+	float fSegLength;
+	for(i = from; i < to; i++) {
+		fSegLength = segment2_Length(pData->trails + i);
+		if(i == 0 || cmpdir(pData->trails + i - 1, pData->trails + i)) {
+			storeVertex(pMesh, curVertex, pData->trails + i, 0, 
+									0, pData->trail_height, 
+									fSegLength, fTotalLength);
+			storeColor(pMesh, curVertex, pV, COLOR_TRAIL);
+			curVertex += 2;
+		}
+			
+		storeVertex(pMesh, curVertex, pData->trails + i, 1,
+								0, pData->trail_height,
+								fSegLength, fTotalLength);
+		storeColor(pMesh, curVertex, pV, COLOR_TRAIL);
+		curVertex += 2;
+
+		storeIndices(pMesh, curIndex, curVertex - 4);
+		curIndex += 6;
+
+		fTotalLength += fSegLength;
+
+	}
+	*pv = curVertex;
+	*pi = curIndex;
+	*pfTotal = fTotalLength;
+}
+
+/* ... and the live end after them: the segment the cycle draws now and
+   its bright tip (GLTron's block after the loop, unchanged) */
+static void trailEnd(Player *pPlayer, PlayerVisual *pV, TrailMesh *pMesh,
+										 int *pv, int *pi, float fTotalLength) {
+	Data *pData = pPlayer->data;
+	int curVertex = *pv, curIndex = *pi;
+	float fSegLength;
+	{
+		segment2 s;
+		vec2Copy(&s.vStart, & pData->trails[pData->trailOffset].vStart);
+		s.vDirection.v[0] = getSegmentEndX( pData, 1 ) - s.vStart.v[0];
+		s.vDirection.v[1] = getSegmentEndY( pData, 1 ) - s.vStart.v[1];
+
+		fSegLength = segment2_Length(&s);
+		
+		storeVertex(pMesh, curVertex, &s, 0,
+								0, pData->trail_height, 
+								fSegLength, fTotalLength);
+		storeColor(pMesh, curVertex, pV, COLOR_TRAIL);
+		curVertex += 2;
+		
+		storeVertex(pMesh, curVertex, &s, 1,
+								0, pData->trail_height, 
+								fSegLength, fTotalLength);
+		storeColor(pMesh, curVertex, pV, COLOR_TRAIL);
+		curVertex += 2;
+
+		storeIndices(pMesh, curIndex, curVertex - 4);
+		curIndex += 6;
+
+		fTotalLength += fSegLength;
+
+		vec2Add(&s.vStart, &s.vStart, &s.vDirection);
+		s.vDirection.v[0] = getSegmentEndX( pData, 0 ) - s.vStart.v[0];
+		s.vDirection.v[1] = getSegmentEndY( pData, 0 ) - s.vStart.v[1];
+		fSegLength = segment2_Length(&s);
+
+		storeVertex(pMesh, curVertex, &s, 0,
+								0, pData->trail_height, 
+								fSegLength, fTotalLength);
+		storeColor(pMesh, curVertex, pV, COLOR_TRAIL);
+		curVertex += 2;
+
+		storeVertex(pMesh, curVertex, &s, 1,
+								0, pData->trail_height, 
+								fSegLength, fTotalLength);
+		storeColor(pMesh, curVertex, pV, COLOR_BRIGHT);
+		curVertex += 2;
+
+		storeIndices(pMesh, curIndex, curVertex - 4);
+		curIndex += 6;
+	}
+	*pv = curVertex;
+	*pi = curIndex;
+}
+
+void trailGeometry(Player *pPlayer, PlayerVisual* pV,
+									 TrailMesh *pMesh,
+									 int *pvOffset, int *piOffset) {
+	int curVertex = *pvOffset, curIndex = *piOffset;
+	float fTotalLength = 0;
+
+	trailSegments(pPlayer, pV, pMesh, 0, trailClosed(pPlayer->data),
+								&curVertex, &curIndex, &fTotalLength);
+	trailEnd(pPlayer, pV, pMesh, &curVertex, &curIndex, fTotalLength);
+	pMesh->iUsed += curIndex - *piOffset;
+	*piOffset = curIndex;
+	*pvOffset = curVertex;
+}
+#else
 void trailGeometry(Player *pPlayer, PlayerVisual* pV,
 									 TrailMesh *pMesh,
 									 int *pvOffset, int *piOffset) {
@@ -290,6 +539,7 @@ void trailGeometry(Player *pPlayer, PlayerVisual* pV,
 	*piOffset = curIndex;
 	*pvOffset = curVertex;
 }
+#endif
 
 void bowGeometry(Player *pPlayer, PlayerVisual *pV,
 								 TrailMesh *pMesh, int *pvOffset, int *piOffset) {

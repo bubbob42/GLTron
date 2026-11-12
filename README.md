@@ -10,7 +10,7 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.2. See "State" below.
+Status: 0.3. See "State" below.
 
 ## Requirements
 
@@ -90,22 +90,31 @@ pictures, rendered by RadeonGL's `r200view`.
     build/ai_prefilter 30000000 1
 
 checks the AI's segment skip on the host against GLTron's own
-intersection code.
+intersection code; `test/host/intersect_same.c` checks the written-out
+intersection against a verbatim copy of the original, bit for bit.
+`gmake autotest T=TimedemoTrailCheck` rebuilds every trail from scratch
+each frame beside the kept one and compares them byte for byte
+(`GLTronTune=J`). `gmake expdump` and `T=TimedemoExpDump` dump the
+explosion's view tests for `test/host/exp_cull.c`.
 
 `tools/hw/gltron_run.py <tag> [args]` runs it on a real Amiga through
 AmiAgent (files in `Work:GLTron` only).
 
-## State (0.2, 12 November 2026)
+## State (0.3, 12 November 2026)
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
-| Machine | minigl.library | 0.1 | 0.2 |
-|---|---|---:|---:|
-| A4000D, 68060/50, Radeon 9200 behind a Mediator | RadeonGL 0.11 | 10.8 fps | 20.5 fps |
-| A1200 PiStorm CM4 (Emu68) | PiStorm3D 30.0 | 61.9 fps | 109.5 fps |
+| Machine | minigl.library | 0.1 | 0.2 | 0.3 |
+|---|---|---:|---:|---:|
+| A4000D, 68060/50, Radeon 9200 behind a Mediator | RadeonGL 0.11 | 10.8 fps | 20.5 fps | 23.1 fps |
+| A1200 PiStorm CM4 (Emu68) | PiStorm3D 30.0 | 61.9 fps | 109.5 fps | 115.9 fps |
 
-With sound through Paula the A4000D plays it at 20.0 fps. The RadeonGL
-build after 0.11 (its unlit static draws cached) reaches 24.0 fps.
+0.2 and 0.3 measured side by side on the same day, alternating: A4000D
+18.44 s against 16.36 s (-11.3%), PiStorm 3.41 s against 3.26 s (-4.4%).
+With sound through Paula, 0.2 played it at 20.0 fps on the A4000D (sound
+costs about 2.4% there). RadeonGL's 0.12 release candidate (the
+Recognizer's outline drawn as lines, more draws kept on the card) runs
+0.3 at 24.9 fps.
 
 On the A4000D the first build ran at 1.7 fps. The port draws the same
 picture with less work: explosion fragments in one batch per material (not
@@ -115,6 +124,33 @@ and the trails streamed (RadeonGL's static and dynamic arrays
 extensions), Lua's garbage collected every 16th frame, AHI not opened while
 sound is off. *Detail Options > Cycle Detail* "low" or "ugly" makes it
 faster still (simpler cycle and explosion models).
+
+New in 0.3 (the same picture again: FS-UAE null card frames compared
+with 0.1, byte for byte, the command checker clean):
+
+- The cycle and Recognizer shadows are kept on the card under RadeonGL
+  0.11. It keeps a static draw only in a lit or a textured layout, so the
+  shadows are now drawn textured: a 1 x 1 black opaque texture and a black
+  colour array. Black stays black in every texture mode, so the picture
+  cannot change. Bytes sent to the card per timedemo: 10.9 MB -> 5.1 MB;
+  A4000D -6.8%.
+- Explosion: each fragment's flight direction is added up once when the
+  model loads (the same float sum as before, so the same bits), not every
+  frame; that drops a divide per fragment. The view plane that left the
+  last fragment out is tried first.
+- The computer players' intersection maths is written out, multiplications
+  by 1 dropped (exact: a host test finds no bit different from the
+  original in 40 million cases), and the four rays share one test of the
+  wall. Explosion and AI together: A4000D -4.8%.
+- Trails: segments already closed are kept from frame to frame and only
+  new ones are built (a test mode rebuilds every trail from scratch beside
+  it: 1,000 meshes, no byte different). In long rounds the kept part also
+  stays on the card (RadeonGL's arrays tag). The main gain on the PiStorm.
+- Upstream bug fixed: the trail buffers held 1,000 indices, about 154
+  turns, and a long round wrote past them; they now hold the whole trail.
+- On the PiStorm the crash point can move by a last bit: Emu68 computes
+  the 68060's single-precision maths in double precision, so code that is
+  exact on a 68060 rounds differently there. Not visible.
 
 New in 0.2:
 
@@ -162,7 +198,8 @@ Known:
 - **Music** (the `.it` module) is not played yet; sound effects go through
   AHI but have not been heard on hardware yet.
 - RadeonGL 0.11 draws the Recognizer's outline (`glPolygonMode(GL_LINE)`)
-  filled; the RadeonGL build after 0.11 draws it right.
+  filled, a solid red block; GLTron's look is a black body under a red
+  wireframe. RadeonGL's 0.12 release candidate draws it right.
 - PiStorm3D 30.0 refuses `GL_NORMALIZE` and `GL_LINE_SMOOTH` (GLTron skips
   them there), ignores two-sided lighting and outlines quads with their
   diagonals.

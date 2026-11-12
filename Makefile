@@ -94,13 +94,18 @@ DEPS     := $(OBJS:.o=.d)
 OUT      := dist/GLTron
 EXE      ?= $(OUT)/GLTron
 
-.PHONY: all clean data glcheck
+.PHONY: all clean data glcheck expdump
 all: $(EXE) data
 
 # GLTronCheck: every state call followed by glGetError, the first error at
 # each source line printed with its call and argument (gl_compat.h)
 glcheck:
 	$(MAKE) OBJDIR=build/glcheck EXTRA_DEFS=-DGLTRON_GLCHECK EXE=$(OUT)/GLTronCheck $(OUT)/GLTronCheck
+
+# GLTronDump: every explosion's view test written to DEV:Test/expdump.bin
+# (model.c, GLTRON_EXP_DUMP) for tools/exp_cull.py
+expdump:
+	$(MAKE) OBJDIR=build/expdump EXTRA_DEFS=-DGLTRON_EXP_DUMP EXE=$(OUT)/GLTronDump $(OUT)/GLTronDump
 
 # src/gltron.c's main() runs on main_amiga.c's own stack
 $(OBJDIR)/src/gltron.o: CFLAGS += -Dmain=gltron_main

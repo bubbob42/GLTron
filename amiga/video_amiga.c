@@ -44,6 +44,8 @@ static int ptr_hidden;
 static int delta_on;
 static int rgl_static;      /* the library names GL_RGL_static_arrays */
 static int rgl_dynamic;     /* ... and GL_RGL_dynamic_arrays */
+static int rgl_tag;         /* ... and GL_RGL_arrays_tag */
+unsigned long amiga_gl_generation;  /* counts the contexts opened */
 int amiga_gl_no_normalize;  /* gl_compat.h: capabilities the library refuses */
 int amiga_gl_no_line_smooth;
 
@@ -90,6 +92,11 @@ int Amiga_GLDynamicArrays(void)
 int Amiga_GLStaticArrays(void)
 {
 	return ctx_open && rgl_static;
+}
+
+int Amiga_GLArraysTag(void)
+{
+	return ctx_open && rgl_static && rgl_tag;
 }
 
 struct Window *Amiga_VideoInputWindow(void)
@@ -251,11 +258,13 @@ int SystemCreateWindow(char *name)
 		}
 	}
 	ctx_open = 1;
+	amiga_gl_generation++;      /* texture objects of the old context are gone */
 	ptr_hidden = 0;
 	{
 		const char *ext = (const char *) glGetString(GL_EXTENSIONS);
 		rgl_static = (ext != NULL && strstr(ext, "GL_RGL_static_arrays") != NULL);
 		rgl_dynamic = (ext != NULL && strstr(ext, "GL_RGL_dynamic_arrays") != NULL);
+		rgl_tag = (ext != NULL && strstr(ext, "GL_RGL_arrays_tag") != NULL);
 	}
 	if (Amiga_Tune('D'))
 		glDisable(GL_DITHER);   /* measuring aid: round instead of dither */

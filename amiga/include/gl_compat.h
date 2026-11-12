@@ -34,8 +34,17 @@
 #define GL_RGL_STATIC_ARRAYS_HINT  0x52474C01
 #define GL_RGL_STATIC_INDICES_HINT 0x52474C02
 #define GL_RGL_DYNAMIC_ARRAYS_HINT 0x52474C03
+/* GL_RGL_arrays_tag: the mode is a 32-bit tag in the static key -- a
+ * program that writes new bytes where it drew static arrays from changes
+ * it (RadeonGL 0.11) */
+#define GL_RGL_ARRAYS_TAG_HINT     0x52474C04
+/* the 29.1 SDK names it GL_TEXTURE_2D_BINDING (0x8069) */
+#ifndef GL_TEXTURE_BINDING_2D
+#define GL_TEXTURE_BINDING_2D 0x8069
+#endif
 int Amiga_GLStaticArrays(void);
 int Amiga_GLDynamicArrays(void);    /* the library names GL_RGL_dynamic_arrays */
+int Amiga_GLArraysTag(void);        /* ... static arrays and GL_RGL_arrays_tag */
 
 /* measuring aid: the variable GLTronTune, letters read once --
  *   T  trails without glLockArraysEXT
@@ -51,12 +60,20 @@ int Amiga_GLDynamicArrays(void);    /* the library names GL_RGL_dynamic_arrays *
  *      segment2_RayMisses skip; computer_utilities.c)
  *   W  sound: Paula <-> AHI switched at frame 100, as from Audio > Sound
  *      Output (tests the live restart; audio_amiga.c)
+ *   U  shadows untextured (not the black-texture layout RadeonGL 0.11
+ *      keeps on the card; model.c drawModelShadow)
+ *   K  trails drawn whole under the dynamic hint (not their kept part
+ *      under the static hint and its tag; trail_geometry.c, trail_render.c)
  *   R  no trails drawn, Z no explosion fragments drawn, S no cycle shadows
  *      drawn (measuring the cost of each; a LOOK change, never for play)
  * (MEASURED 2026-11-11, A4000D, RadeonGL 0.11, 2 rounds: locked trails
  * 2% faster; explosion fragments as locked arrays 8% SLOWER -- removed;
  * low-detail fragments 25% faster. 2026-11-12: fragments as locked arrays
- * under GL_RGL_DYNAMIC_ARRAYS_HINT 11% SLOWER too -- immediate mode stays.)
+ * under GL_RGL_DYNAMIC_ARRAYS_HINT 11% SLOWER too -- immediate mode stays.
+ * 2026-11-12 evening: a material's visible fragments through one UNLOCKED
+ * glDrawArrays, which 0.11 draws as immediate mode inside the library,
+ * pixel-identical, 7% SLOWER as well (17.59/17.70 s against 16.51/16.36
+ * with the same binary) -- removed.)
  * Amiga_Tune('T') is 1 when the letter is set. */
 int Amiga_Tune(int letter);
 

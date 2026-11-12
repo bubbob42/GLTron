@@ -5,6 +5,7 @@
    positions only after trailStatesShadowed (the shadow's own colour) --
    the immediate-mode path below follows it */
 static int trail_full_states = 1;
+#define TRAIL_KEPT_MIN 64
 #endif
 								 
 void trailStatesNormal(Player *pPlayer, int texture) {
@@ -109,18 +110,41 @@ void trailRender(TrailMesh *pMesh) {
 	   trail from the card (RadeonGL draws only locked arrays there); the
 	   vertex count is the largest index + 1 */
 	{
-		unsigned int k, nv = 0;
-		for(k = 0; k < pMesh->iUsed; k++)
-			if(pMesh->pIndices[k] >= nv)
-				nv = pMesh->pIndices[k] + 1;
+		unsigned int k, nv = 0, first = 0, i0 = 0;
 		/* RadeonGL: the trail's bytes are new each frame -- no hashing,
 		   no upload-cache place (GL_RGL_dynamic_arrays) */
 		int dyn = Amiga_GLDynamicArrays() && !Amiga_Tune('Y');
+
+		/* the closed segments, kept from the last frame and unchanged
+		   since (trailMeshCached), drawn first under the static hint and
+		   their tag: RadeonGL keeps them on the card and sends only the
+		   live end every frame. The same triangles in the same order as
+		   one draw. Only the trail itself: the shadow draws positions
+		   alone, a layout RadeonGL 0.11 does not keep. Only a long kept
+		   part (TRAIL_KEPT_MIN vertices, 16 segments): a short one costs
+		   about what the second draw costs (the timedemo's trails keep ~20
+		   vertices; a round of a few minutes keeps hundreds). */
+		if(trail_full_states && pMesh->bKeptStatic && pMesh->nKept >= TRAIL_KEPT_MIN &&
+		   pMesh->iKept < pMesh->iUsed && Amiga_GLArraysTag() && !Amiga_Tune('T')) {
+			glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_NICEST);
+			glHint(GL_RGL_ARRAYS_TAG_HINT, (GLenum) pMesh->ulTag);
+			glLockArraysEXT(0, pMesh->nKept);
+			glDrawElements(GL_TRIANGLES, pMesh->iKept, GL_UNSIGNED_SHORT, pMesh->pIndices);
+			glUnlockArraysEXT();
+			/* the models' key has tag 0 */
+			glHint(GL_RGL_ARRAYS_TAG_HINT, 0);
+			glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_DONT_CARE);
+			first = pMesh->nKept;
+			i0 = pMesh->iKept;
+		}
+		for(k = i0; k < pMesh->iUsed; k++)
+			if(pMesh->pIndices[k] >= nv)
+				nv = pMesh->pIndices[k] + 1;
 		if(dyn)
 			glHint(GL_RGL_DYNAMIC_ARRAYS_HINT, GL_NICEST);
 		if(!Amiga_Tune('T'))
-			glLockArraysEXT(0, nv);
-		glDrawElements(GL_TRIANGLES, pMesh->iUsed, GL_UNSIGNED_SHORT, pMesh->pIndices);
+			glLockArraysEXT(first, nv - first);
+		glDrawElements(GL_TRIANGLES, pMesh->iUsed - i0, GL_UNSIGNED_SHORT, pMesh->pIndices + i0);
 		if(!Amiga_Tune('T'))
 			glUnlockArraysEXT();
 		if(dyn)

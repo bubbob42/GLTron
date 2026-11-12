@@ -111,7 +111,12 @@ void drawTrailLines(Player *p, PlayerVisual *pV) {
   while(s != data->trails + data->trailOffset) { 
 		/* the current line is not drawn */
     /* compute distance from line to eye point */
+#ifndef GLTRON_AMIGA
+    /* GLTron for AmigaOS: its result is not used (the alpha below is
+       commented out), and it has no side effects: a square root and a
+       division per segment and frame saved */
     getDist(s, cam->cam);
+#endif
 //		alpha = (game2->rules.grid_size - dist / 2) / game2->rules.grid_size;
     // trail_top[3] = alpha;
     glColor4fv(trail_top);
@@ -131,7 +136,9 @@ void drawTrailLines(Player *p, PlayerVisual *pV) {
   glEnd();
 
   /* compute distance from line to eye point */
+#ifndef GLTRON_AMIGA
   getDist(s, cam->cam);
+#endif
   //alpha = (game2->rules.grid_size - dist / 2) / game2->rules.grid_size;
 	// trail_top[3] = alpha;
   glColor4fv(trail_top);

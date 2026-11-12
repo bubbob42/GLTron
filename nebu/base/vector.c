@@ -263,6 +263,35 @@ vec2* segment2_IntersectNonParallel(vec2 *pOut, float *t1, float *t2,
 	vec3 tmp1, tmp2;
 	vec3 vIntersection;
 	
+#ifdef GLTRON_AMIGA
+	/* GLTron for AmigaOS: the three vec3Cross calls written out, and in
+	   the two lines the products with the 1s left out: x * 1 is exactly x,
+	   so every value below is the same single-precision float as before
+	   (test/host/intersect_same.c compares them bit for bit) -- the AI
+	   calls this four times per trail segment it cannot rule out */
+	{
+		float x1 = s1->vStart.v[0], y1 = s1->vStart.v[1];
+		float x2 = s1->vStart.v[0] + s1->vDirection.v[0];
+		float y2 = s1->vStart.v[1] + s1->vDirection.v[1];
+		float x3 = s2->vStart.v[0], y3 = s2->vStart.v[1];
+		float x4 = s2->vStart.v[0] + s2->vDirection.v[0];
+		float y4 = s2->vStart.v[1] + s2->vDirection.v[1];
+		float a0, a1, a2, b0, b1, b2, w;
+
+		/* the lines through them: (x1 y1 1) x (x2 y2 1), (x3 y3 1) x (x4 y4 1) */
+		a0 = y1 - y2;
+		a1 = x2 - x1;
+		a2 = x1 * y2 - y1 * x2;
+		b0 = y3 - y4;
+		b1 = x4 - x3;
+		b2 = x3 * y4 - y3 * x4;
+		/* where they meet: a x b, projected back to 2d */
+		w = a0 * b1 - a1 * b0;
+		pOut->v[0] = (a1 * b2 - a2 * b1) / w;
+		pOut->v[1] = (a2 * b0 - a0 * b2) / w;
+	}
+	(void) v1; (void) v2; (void) tmp1; (void) tmp2; (void) vIntersection;
+#else
 	// compute the homogenous line coordinates
 	tmp1.v[0] = s1->vStart.v[0];
 	tmp1.v[1] = s1->vStart.v[1];
@@ -285,6 +314,7 @@ vec2* segment2_IntersectNonParallel(vec2 *pOut, float *t1, float *t2,
 	vec3Cross(&vIntersection, &v1, &v2);
 	pOut->v[0] = vIntersection.v[0] / vIntersection.v[2];
 	pOut->v[1] = vIntersection.v[1] / vIntersection.v[2];
+#endif
 	
 	// compute t1, t2
 	if(fabs(s1->vDirection.v[0]) > fabs(s1->vDirection.v[1]))
@@ -354,5 +384,39 @@ int segment2_RayMisses(const segment2 *ray, const segment2 *wall,
 	if(a > tmax + margin && b > tmax + margin)
 		return 1;
 	return 0;
+}
+
+/* segment2_RaysMayHit: segment2_RayMisses for n rays (at most 32) that
+   start at the same point -- the AI's four -- against one wall: bit k is
+   set when ray k may hit it (RayMisses would say 0). The differences to the
+   wall's ends are made once; they are the same floats RayMisses makes for
+   each ray, so every bit is its answer (test/host/ai_prefilter.c checks).
+   tmax[k] points at ray k's nearest hit so far. */
+int segment2_RaysMayHit(const segment2 *rays, int n, const segment2 *wall,
+												float *const *tmax, float margin) {
+	float sx = wall->vStart.v[0] - rays->vStart.v[0];
+	float sy = wall->vStart.v[1] - rays->vStart.v[1];
+	float ex = sx + wall->vDirection.v[0];
+	float ey = sy + wall->vDirection.v[1];
+	float a, b, dx, dy, far;
+	int k, may = 0;
+
+	for(k = 0; k < n; k++) {
+		dx = rays[k].vDirection.v[0];
+		dy = rays[k].vDirection.v[1];
+		a = sy * dx - sx * dy;
+		b = ey * dx - ex * dy;
+		if((a > margin && b > margin) || (a < -margin && b < -margin))
+			continue;
+		a = sx * dx + sy * dy;
+		b = ex * dx + ey * dy;
+		if(a < -margin && b < -margin)
+			continue;
+		far = *tmax[k] + margin;
+		if(a > far && b > far)
+			continue;
+		may |= 1 << k;
+	}
+	return may;
 }
 #endif

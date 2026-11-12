@@ -431,7 +431,7 @@ void drawCam(Player *p, PlayerVisual* pV) {
 	{
 		TrailMesh mesh;
 #ifdef GLTRON_AMIGA
-		if(trailMeshScratch(&mesh))
+		/* trailMeshCached fills the mesh, its own buffers */
 #else
 		mesh.pVertices = (vec3*) malloc(1000 * sizeof(vec3));
 		mesh.pNormals = (vec3*) malloc(1000 * sizeof(vec3));

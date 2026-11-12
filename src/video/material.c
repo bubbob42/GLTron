@@ -125,10 +125,20 @@ void setMaterial(char *buf, Mesh *pMesh, int *iGroup) {
 void SetMaterialColor(Mesh *pMesh, char *name, ColorType eType,
 		      float pColor[4]) {
   int i;
+#ifdef GLTRON_AMIGA
+  /* GLTron for AmigaOS: "strstr(m, name) == m" is "name is a prefix of m":
+     strncmp answers the same and stops at the first character that
+     differs (called for every cycle in every frame) */
+  size_t n = name != NULL ? strlen(name) : 0;
+#endif
 
   for(i = 0; i < pMesh->nMaterials; i++) {
+#ifdef GLTRON_AMIGA
+    if(name == NULL || strncmp(pMesh->pMaterials[i].name, name, n) == 0) {
+#else
     if(name == NULL || strstr(pMesh->pMaterials[i].name, name) ==
        pMesh->pMaterials[i].name) {
+#endif
       switch(eType) {
       case eAmbient:
 	memcpy( pMesh->pMaterials[i].ambient, pColor, sizeof(float[4]) );
