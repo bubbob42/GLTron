@@ -110,18 +110,25 @@ AmiAgent (files in `Work:GLTron` only).
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
-| Machine | minigl.library | 0.1 | 0.2 | 0.3 |
-|---|---|---:|---:|---:|
-| A4000D, 68060/50, Radeon 9200 behind a Mediator | RadeonGL 0.11 | 10.8 fps | 20.5 fps | 23.1 fps |
-| A1200 PiStorm CM4 (Emu68) | PiStorm3D 30.0 | 61.9 fps | 109.5 fps | 115.9 fps |
+| Machine | minigl.library | 0.1 | 0.2 | 0.3 | 0.4 |
+|---|---|---:|---:|---:|---:|
+| A4000D, 68060/50, Radeon 9200 behind a Mediator | RadeonGL 0.11 | 10.8 fps | 20.5 fps | 23.1 fps | 23.3 fps |
+| A1200 PiStorm CM4 (Emu68) | PiStorm3D 30.0 | 61.9 fps | 109.5 fps | 115.9 fps | 111.8 fps |
 
 0.2 and 0.3 measured side by side on the same day, alternating: A4000D
 18.44 s against 16.36 s (-11.3%), PiStorm 3.41 s against 3.26 s (-4.4%).
 With sound through Paula, 0.2 played it at 20.0 fps on the A4000D (sound
 costs about 2.4% there). RadeonGL's 0.12 release candidate (the
 Recognizer's outline drawn as lines, more draws kept on the card) runs
-0.3 at 24.9 fps. 0.4 has not been timed in the timedemo; it sends 12%
-fewer bytes to the card there.
+0.3 at 24.9 fps and 0.4 at 25.2 fps.
+
+0.3 and 0.4 side by side (13 November, alternating): A4000D 16.41 s
+against 16.25 s (-1.0%: the timedemo's trails stay short, so the crash
+test's prefilter and the trail changes find little to save; 0.4 sends
+12% fewer bytes to the card there); PiStorm 3.33 s against 3.38 s, the
+same within that evening's noise (5% between runs, the PiStorm some 3%
+slower than in the afternoon), as 0.4's savings on the card are
+RadeonGL's.
 
 Play benchmark (`GLTron -T -B`): the game's own rules (arena 720, speed
 8.5, the camera behind the cycle), all four cycles driven by the
