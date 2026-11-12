@@ -36,9 +36,21 @@ void initGameStructures(void) { /* called only once */
 
     p->ai = (AI*) malloc(sizeof(AI));
     p->data = (Data*) malloc(sizeof(Data));
+#ifdef GLTRON_AMIGA
+    /* GLTron for AmigaOS: zeroed. ai->lasttime was never set before the
+       AI's first "time since my last turn" test, so the first round
+       depended on what the memory held: the timedemo once played 413
+       frames instead of 378 (2026-11-12). Fresh memory on Linux is
+       usually zero, which this makes certain. */
+    memset(p->ai, 0, sizeof(AI));
+    memset(p->data, 0, sizeof(Data));
+#endif
     p->data->trails = (segment2*) malloc(MAX_TRAIL * sizeof(segment2));
 		p->data->trailOffset = 0;
 		p->camera = (Camera*) malloc(sizeof(Camera));
+#ifdef GLTRON_AMIGA
+    memset(p->camera, 0, sizeof(Camera));
+#endif
    }
 
   game2->events.next = NULL;

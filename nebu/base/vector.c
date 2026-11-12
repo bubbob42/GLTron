@@ -320,3 +320,39 @@ vec2* segment2_Intersect(vec2 *pOut, float *t1, float *t2,
 float segment2_Length(const segment2 *s) {
 	return vec2Length(&s->vDirection);
 }
+
+#ifdef GLTRON_AMIGA
+/* segment2_RayMisses: 1 when segment2_Intersect(ray, wall) cannot report
+   the wall as a hit "t1 > 0 && t1 < tmax && 0 <= t2 <= 1" (the AI's ray
+   test; ray->vDirection a unit vector): both of the wall's ends more than
+   margin to one side of the ray's line, or both more than margin behind
+   its start, or both more than margin beyond tmax along it.
+   segment2_Intersect computes in single precision (fsmul on the 68060)
+   from homogeneous coordinates; its point is off by at most about
+   160 * 2^-24 * R^2 (R the largest coordinate: ~5 units in a 720 arena,
+   for a short or nearly parallel wall), so the caller passes a margin
+   well above that (test/host/ai_prefilter.c checks the claim). */
+int segment2_RayMisses(const segment2 *ray, const segment2 *wall,
+											 float tmax, float margin) {
+	float dx = ray->vDirection.v[0], dy = ray->vDirection.v[1];
+	float sx = wall->vStart.v[0] - ray->vStart.v[0];
+	float sy = wall->vStart.v[1] - ray->vStart.v[1];
+	float ex = sx + wall->vDirection.v[0];
+	float ey = sy + wall->vDirection.v[1];
+	float a, b;
+
+	/* across the ray's line */
+	a = sy * dx - sx * dy;
+	b = ey * dx - ex * dy;
+	if((a > margin && b > margin) || (a < -margin && b < -margin))
+		return 1;
+	/* along it */
+	a = sx * dx + sy * dy;
+	b = ex * dx + ey * dy;
+	if(a < -margin && b < -margin)
+		return 1;
+	if(a > tmax + margin && b > tmax + margin)
+		return 1;
+	return 0;
+}
+#endif

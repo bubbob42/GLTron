@@ -1,0 +1,46 @@
+; TimedemoSound -- the sound outputs: Paula (the default, Frank Wille's
+; driver), AHI (-A), Paula -> AHI and AHI -> Paula at frame 100 (GLTronTune=W,
+; the live restart Audio > Sound Output does), Paula once more (the first
+; runs gave everything back); chip memory before and after. FS-UAE's own
+; volume is 0 (fsuae/autotest-040.fs-uae.in).
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/td-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Avail >NIL: FLUSH
+Echo "chip before:" >>DEV:Test/auto.log
+Avail CHIP >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunTimedemoSnd paula -
+Execute DEV:Test/WaitDone DEV:Test/td-paula.done
+Run >NIL: Execute DEV:Test/RunTimedemoSnd ahi - -A
+Execute DEV:Test/WaitDone DEV:Test/td-ahi.done
+Run >NIL: Execute DEV:Test/RunTimedemoSnd p2a W
+Execute DEV:Test/WaitDone DEV:Test/td-p2a.done
+; AHI saved in the prefs (no -A: the switch must go to Paula)
+Echo "settings.version = 0.70" >DEV:GLTron/GLTron.prefs
+Echo "settings.soundOutput = 1" >>DEV:GLTron/GLTron.prefs
+Echo "save_completed = 1" >>DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunTimedemoSnd a2p W
+Execute DEV:Test/WaitDone DEV:Test/td-a2p.done
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Avail >NIL: FLUSH
+Echo "chip after the switches:" >>DEV:Test/auto.log
+Avail CHIP >>DEV:Test/auto.log
+; Paula alone, twice: does a Paula run keep chip memory?
+Run >NIL: Execute DEV:Test/RunTimedemoSnd paula2 -
+Execute DEV:Test/WaitDone DEV:Test/td-paula2.done
+Avail >NIL: FLUSH
+Echo "chip after paula2:" >>DEV:Test/auto.log
+Avail CHIP >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunTimedemoSnd paula3 -
+Execute DEV:Test/WaitDone DEV:Test/td-paula3.done
+Avail >NIL: FLUSH
+Echo "chip after paula3:" >>DEV:Test/auto.log
+Avail CHIP >>DEV:Test/auto.log
+Type DEV:Test/td-paula.log DEV:Test/td-ahi.log DEV:Test/td-p2a.log DEV:Test/td-a2p.log DEV:Test/td-paula2.log DEV:Test/td-paula3.log >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "checker errors" >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

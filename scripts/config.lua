@@ -48,6 +48,9 @@ settings.show_glow = 1
 settings.show_recognizer = 1
 settings.show_impact = 1
 settings.lod = 1
+-- GLTron for AmigaOS: the explosion's fragments from a simpler cycle model
+-- (0 full, 1 medium, 2 low) -- half a 68060's frame goes into a full one
+settings.explosion_detail = 0
 
 settings.show_fps = 0
 settings.show_console = 1
@@ -84,6 +87,8 @@ settings.current_track = "revenge_of_cats.it"
 settings.playEffects = 1
 settings.playMusic = 1
 settings.fxVolume = 0.2
+-- GLTron for AmigaOS: 0 Paula (Frank Wille's driver), 1 AHI
+settings.soundOutput = 0
 settings.musicVolume = 0.5
 
 -- keys

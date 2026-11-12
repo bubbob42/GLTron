@@ -7,6 +7,8 @@ through AmiAgent, with the minigl.library its LIBS: has.
              read-back; no AmiAgent screenshot while GL draws -- those
              coincided with hangs on the A4000D)
   GSOUND=1   with sound (default -s: none)
+  GPREFS=".." raw settings lines for the run, ';'-separated (settings.fxVolume = 0)
+  GEXP=n     Explosion Detail for the run (0 full, 1 medium, 2 low)
   GLOD=n     Cycle Detail for the run (0 ultra-high, 1 high = default, 2 low, 3 ugly)
   GTUNE=xyz  GLTronTune letters (amiga/include/gl_compat.h): E T L
   GLIMIT=s   how long to wait for the end (default 600)
@@ -136,9 +138,18 @@ def main():
               'Version LIBS:minigl.library FULL >%s/%s.out' % (DEST, tag)]
     # GLOD=n: GLTron's own Detail Options > Cycle Detail for the run (0 ultra-high,
     # 1 high = default, 2 low, 3 ugly) through a minimal GLTron.prefs, removed after
-    if os.environ.get('GLOD'):
-        a.write_file(DEST + '/GLTron.prefs', ('settings.version = 0.70\nsettings.lod = %s\n'
-                                              'save_completed = 1\n' % os.environ['GLOD']).encode())
+    # GEXP=n: Detail Options > Explosion Detail (0 full, 1 medium, 2 low), the same way
+    # GPREFS="a = 1;b = 2": raw settings lines for the run (e.g. settings.fxVolume = 0)
+    if os.environ.get('GLOD') or os.environ.get('GEXP') or os.environ.get('GPREFS'):
+        prefs = 'settings.version = 0.70\n'
+        for l in os.environ.get('GPREFS', '').split(';'):
+            if l.strip():
+                prefs += l.strip() + '\n'
+        if os.environ.get('GLOD'):
+            prefs += 'settings.lod = %s\n' % os.environ['GLOD']
+        if os.environ.get('GEXP'):
+            prefs += 'settings.explosion_detail = %s\n' % os.environ['GEXP']
+        a.write_file(DEST + '/GLTron.prefs', (prefs + 'save_completed = 1\n').encode())
     else:
         a.exec_command('Delete >NIL: %s/GLTron.prefs' % DEST, timeout=20)
     if os.environ.get('GTUNE'):
@@ -161,7 +172,7 @@ def main():
               'UnSetEnv GLTronTune']
     if libs_q is not None:
         lines += ['Assign LIBS: %s' % libs_q, 'Avail >NIL: FLUSH']
-    if os.environ.get('GLOD'):
+    if os.environ.get('GLOD') or os.environ.get('GEXP') or os.environ.get('GPREFS'):
         lines.append('Delete >NIL: %s/GLTron.prefs' % DEST)
     lines.append('Echo >%s/done done' % DEST)
     a.write_file(DEST + '/run', ('\n'.join(lines) + '\n').encode('latin-1'))

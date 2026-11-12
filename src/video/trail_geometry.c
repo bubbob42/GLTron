@@ -15,6 +15,82 @@ void float2ubyte(unsigned char* pubColor, float *pfColor) {
 	pubColor[3] = (unsigned char)(pfColor[3] * 255.0f);
 }
 		 
+#ifdef GLTRON_AMIGA
+int trailMeshScratch(TrailMesh *pMesh) {
+	static vec3 *v, *n;
+	static unsigned char *c;
+	static vec2 *t;
+	static unsigned short *ix;
+	if(v == NULL) {
+		v = (vec3*) malloc(1000 * sizeof(vec3));
+		n = (vec3*) malloc(1000 * sizeof(vec3));
+		c = (unsigned char*) malloc(1000 * 4 * sizeof(float));
+		t = (vec2*) malloc(1000 * sizeof(vec2));
+		ix = (unsigned short*) malloc(1000 * 2);
+		if(v == NULL || n == NULL || c == NULL || t == NULL || ix == NULL) {
+			free(v); free(n); free(c); free(t); free(ix);
+			v = n = NULL; c = NULL; t = NULL; ix = NULL;
+			return 0;
+		}
+	}
+	pMesh->pVertices = v;
+	pMesh->pNormals = n;
+	pMesh->pColors = c;
+	pMesh->pTexCoords = t;
+	pMesh->pIndices = ix;
+	pMesh->iUsed = 0;
+	return 1;
+}
+#endif
+
+#ifdef GLTRON_AMIGA
+unsigned long amiga_trail_frame;
+
+int trailMeshCached(Player *pPlayer, PlayerVisual *pV, TrailMesh *pMesh) {
+	static TrailMesh cache[PLAYERS];
+	static unsigned long stamp[PLAYERS];
+	static int ready[PLAYERS];
+	int i = (int) (pPlayer - game->player);
+	TrailMesh *c;
+
+	if(i < 0 || i >= PLAYERS) {
+		/* not one of game->player: build it here, no reuse */
+		int vOffset = 0, iOffset = 0;
+		if(!trailMeshScratch(pMesh))
+			return 0;
+		trailGeometry(pPlayer, pV, pMesh, &vOffset, &iOffset);
+		bowGeometry(pPlayer, pV, pMesh, &vOffset, &iOffset);
+		return 1;
+	}
+	c = &cache[i];
+	if(!ready[i]) {
+		c->pVertices = (vec3*) malloc(1000 * sizeof(vec3));
+		c->pNormals = (vec3*) malloc(1000 * sizeof(vec3));
+		c->pColors = (unsigned char*) malloc(1000 * 4 * sizeof(float));
+		c->pTexCoords = (vec2*) malloc(1000 * sizeof(vec2));
+		c->pIndices = (unsigned short*) malloc(1000 * 2);
+		if(c->pVertices == NULL || c->pNormals == NULL || c->pColors == NULL
+		   || c->pTexCoords == NULL || c->pIndices == NULL) {
+			free(c->pVertices); free(c->pNormals); free(c->pColors);
+			free(c->pTexCoords); free(c->pIndices);
+			memset(c, 0, sizeof(*c));
+			return 0;
+		}
+		ready[i] = 1;
+		stamp[i] = amiga_trail_frame - 1;
+	}
+	if(stamp[i] != amiga_trail_frame) {
+		int vOffset = 0, iOffset = 0;
+		c->iUsed = 0;
+		trailGeometry(pPlayer, pV, c, &vOffset, &iOffset);
+		bowGeometry(pPlayer, pV, c, &vOffset, &iOffset);
+		stamp[i] = amiga_trail_frame;
+	}
+	*pMesh = *c;
+	return 1;
+}
+#endif
+
 void storeColor(TrailMesh *pMesh, int offset, PlayerVisual *pV, int type) {
   float color[] = { 0, 0, 0, 1 };
 	float white[] = { 1, 1, 1, 1 };
@@ -34,7 +110,12 @@ void storeColor(TrailMesh *pMesh, int offset, PlayerVisual *pV, int type) {
 		break;
 	}
 	float2ubyte(pMesh->pColors + 4 * offset, color);
+#ifdef GLTRON_AMIGA
+	/* the second vertex takes the same bytes: converted once */
+	memcpy(pMesh->pColors + 4 * (offset + 1), pMesh->pColors + 4 * offset, 4);
+#else
 	float2ubyte(pMesh->pColors + 4 * (offset + 1), color);
+#endif
 }
 		
 void storeVertex(TrailMesh *pMesh, int offset, 
@@ -47,7 +128,14 @@ void storeVertex(TrailMesh *pMesh, int offset,
 	vec3 v;
 	vec2 uv;
 	float fUStart;
+#ifdef GLTRON_AMIGA
+	/* GLTron for AmigaOS: built once, not on the stack at every call; the
+	   copies below are plain assignments (the same bytes as vec3Copy's
+	   memcpy, without the calls) -- called for every trail vertex pair */
+	static const vec3 pvNormals[] = {
+#else
 	vec3 pvNormals[] = {
+#endif
 		{ { 1, 0, 0 } },
 		{ { -1, 0, 0 } },
 		{ { 0, 1, 0 } },
@@ -71,15 +159,27 @@ void storeVertex(TrailMesh *pMesh, int offset,
 	uv.v[0] = fUStart + t * fSegLength / DECAL_WIDTH;
 
 	uv.v[1] = 0;
+#ifdef GLTRON_AMIGA
+	pVertices[0] = v;
+	pNormals[0] = pvNormals[iNormal];
+	pTexCoords[0] = uv;
+#else
 	vec3Copy(pVertices, &v);
 	vec3Copy(pNormals, pvNormals + iNormal);
 	vec2Copy(pTexCoords, &uv);
+#endif
 			
 	v.v[2] = fTop;
 	uv.v[1] = 1;
+#ifdef GLTRON_AMIGA
+	pVertices[1] = v;
+	pNormals[1] = pvNormals[iNormal];
+	pTexCoords[1] = uv;
+#else
 	vec3Copy(pVertices + 1, &v);
 	vec3Copy(pNormals + 1, pvNormals + iNormal);
 	vec2Copy(pTexCoords + 1, &uv);
+#endif
 }
 
 void storeIndices(TrailMesh *pMesh, int indexOffset, int vertexOffset) {

@@ -42,6 +42,18 @@ typedef struct {
   Material* pMaterials;
   int *pnFaces;
   BoundingBox BBox;
+#ifdef GLTRON_AMIGA
+  /* the shadows' copy (drawModelShadow): every position once, and every
+     face, material after material, indexing it */
+  GLfloat *pShadowVertices;
+  GLshort *pShadowIndices;
+  int nShadowVertices, nShadowIndices;
+  /* the explosion's view test (drawModelExplosion): per face, material
+     after material, its centre and the radius around it (x y z r); the
+     longest normal */
+  GLfloat *pFaceSpheres;
+  float fMaxNormal;
+#endif
 } Mesh;
 
 typedef enum {
@@ -51,6 +63,10 @@ typedef enum {
     
 extern Mesh* readMeshFromFile(const char* filename, MeshType type);
 extern void drawModel(Mesh* pMesh, MeshType type);
+#ifdef GLTRON_AMIGA
+extern void drawModelShadow(Mesh* pMesh, MeshType type);
+extern void Amiga_ExplosionStats(unsigned long *faces, unsigned long *culled);
+#endif
 extern void drawModelExplosion(Mesh *pMesh, float fRadius);
 
 typedef enum {

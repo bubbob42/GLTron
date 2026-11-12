@@ -1,0 +1,32 @@
+; TimedemoPixAB4 -- TimedemoPixAB at four frames: 60 and 330 as well as
+; 150 and 250 (cycles, their shadows and the Recognizer's before, during
+; and after the explosions). GLTronOld against GLTron, dumped by RadeonGL's
+; null card for r200view on the Mac; checker on; the stream's bytes of
+; each run for the A/B of what is sent.
+; LIMIT 2400
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/td-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunTimedemoExe old60 60 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old60.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new60 60 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new60.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old150 150 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old150.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new150 150 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new150.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old250 250 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old250.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new250 250 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new250.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old330 330 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old330.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new330 330 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new330.done
+Type DEV:Test/td-old60.log DEV:Test/td-new60.log DEV:Test/td-old330.log DEV:Test/td-new330.log >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "checker errors" >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "stream bytes" >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

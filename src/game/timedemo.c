@@ -141,6 +141,12 @@ void exitTimedemo(void) {
 									 (float) frames / dt * 1000.0f);
 #ifdef GLTRON_AMIGA
 		displayMessage(TO_STDERR, "timedemo: %d frames in %d ms\n", frames, dt);
+		{
+			unsigned long faces, culled;
+			Amiga_ExplosionStats(&faces, &culled);
+			displayMessage(TO_STDERR, "timedemo: %lu explosion fragments, %lu outside the view\n",
+										 faces, culled);
+		}
 #endif
 		// displayMessage(TO_STDERR | TO_CONSOLE, "timedemo FPS: %.2f (%d frames in %f seconds)\n", (float) frames / dt * 1000.0f, frames, dt / 1000.0f);
 	}

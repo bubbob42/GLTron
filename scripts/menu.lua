@@ -323,6 +323,14 @@ Menu = {
       read = function() return settings.lod; end,
       store = function(value) settings.lod = value; end
    },
+   -- GLTron for AmigaOS
+   ExplosionDetail = {
+      type = MenuC.type.list, caption = "Explosion Detail",
+      labels = { "low", "medium", "full" },
+      values = { 2, 1, 0 },
+      read = function() return settings.explosion_detail; end,
+      store = function(value) settings.explosion_detail = value; end
+   },
    ShadowStyle = {
       type = MenuC.type.list, caption = "Shadow Type",
       labels = { "stencil", "normal" },
@@ -409,6 +417,14 @@ Menu = {
       values = { 0, 1 },
       read = function() return settings.playEffects; end,
       store = function(value) settings.playEffects = value; end
+   },
+   -- GLTron for AmigaOS: Paula (Frank Wille's driver) or AHI, switched live
+   SoundOutput = {
+      type = MenuC.type.list, caption = "Sound Output",
+      labels = { "AHI", "Paula" },
+      values = { 1, 0 },
+      read = function() return settings.soundOutput; end,
+      store = function(value) settings.soundOutput = value; c_update_settings_cache(); end
    },
    Music_Volume = {
       type = MenuC.type.slider, caption = "Music Volume",
@@ -563,7 +579,7 @@ Menu.VideoMenu.items = {
 Menu.DetailsMenu.items = {
    "Filtering", "AlphaTrails", "Halos",
     -- "Lightcycles",
-    "Recognizer", "Lod", 
+    "Recognizer", "Lod", "ExplosionDetail",
 	 "ShadowStyle", "FPS_Counter", "AI_Status", "Scores"
 }
 Menu.ScreenMenu.items = {
@@ -571,7 +587,7 @@ Menu.ScreenMenu.items = {
    "_1600x1200", "WindowMode"
 }
 
-Menu.AudioMenu.items = { "Music", "FX", "Music_Volume", "FX_Volume", "Song" }
+Menu.AudioMenu.items = { "Music", "FX", "SoundOutput", "Music_Volume", "FX_Volume", "Song" }
 
 -- initialization code
 Menu.SetNames()

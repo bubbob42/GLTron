@@ -1,0 +1,45 @@
+; TimedemoPixAB7 -- TimedemoPixAB at seven frames across the explosions
+; (140-370: the frames where fragments lie outside the view, GLTronTune=F
+; off). GLTronOld against GLTron, dumped by RadeonGL's null card for
+; r200view on the Mac; checker on; stream bytes and the explosion counts.
+; LIMIT 3000
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/td-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunTimedemoExe old140 140 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old140.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new140 140 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new140.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old170 170 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old170.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new170 170 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new170.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old200 200 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old200.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new200 200 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new200.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old250 250 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old250.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new250 250 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new250.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old300 300 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old300.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new300 300 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new300.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old340 340 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old340.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new340 340 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new340.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old370 370 GLTronOld
+Execute DEV:Test/WaitDone DEV:Test/td-old370.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new370 370 GLTron
+Execute DEV:Test/WaitDone DEV:Test/td-new370.done
+Type DEV:Test/td-old140.log DEV:Test/td-new140.log >>DEV:Test/auto.log
+Search DEV:Test/td-#?.log "explosion" >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "checker errors" >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "stream bytes" >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "dwords:" >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

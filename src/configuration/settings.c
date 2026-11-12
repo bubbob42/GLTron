@@ -119,6 +119,12 @@ void updateSettingsCache(void) {
   gSettingsCache.turn_cycle = getSettingi("turn_cycle"); 
   gSettingsCache.light_cycles = getSettingi("light_cycles"); 
   gSettingsCache.lod = getSettingi("lod"); 
+#ifdef GLTRON_AMIGA
+  gSettingsCache.explosion_detail = isSetting("explosion_detail") ?
+    getSettingi("explosion_detail") : 0;
+  gSettingsCache.sound_output = isSetting("soundOutput") ?
+    getSettingi("soundOutput") : 0;
+#endif
   gSettingsCache.fov = getSettingi("fov"); 
 
   gSettingsCache.show_floor_texture = getVideoSettingi("show_floor_texture");

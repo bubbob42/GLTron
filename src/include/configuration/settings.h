@@ -22,6 +22,8 @@ typedef struct SettingsCache {
   int turn_cycle;
   int light_cycles;
   int lod;
+  int explosion_detail; /* GLTron for AmigaOS: 0 full, 1 medium, 2 low */
+  int sound_output;     /* GLTron for AmigaOS: 0 Paula, 1 AHI */
   float fov;
   int stretch_textures;
   int show_skybox;

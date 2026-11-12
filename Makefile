@@ -78,13 +78,17 @@ GAME_SRC := src/gltron.c \
               video.c visuals_2d.c)
 
 AMIGA_SRC := $(addprefix amiga/,main_amiga.c system_amiga.c video_amiga.c joy_amiga.c \
-              directory_amiga.c init_amiga.c audio_amiga.c stb_image_impl.c prof_amiga.c)
+              directory_amiga.c init_amiga.c audio_amiga.c snd_paula.c stb_image_impl.c \
+              prof_amiga.c)
+
+# Frank Wille's Paula audio interrupt (from Amiga GLQuake, unchanged)
+AMIGA_ASM := amiga/snd_int68k_gas.s
 
 SRCS     := $(LUA_SRC) $(NEBU_SRC) $(GAME_SRC) $(AMIGA_SRC)
 # RadeonGL's PC sampler (GLTronProfile=<file>, amiga/prof_amiga.c)
 RGL_DIR  ?= ../RadeonGL
 PCPROF_O := $(OBJDIR)/rgl/pcprof.o
-OBJS     := $(addprefix $(OBJDIR)/,$(SRCS:.c=.o)) $(PCPROF_O)
+OBJS     := $(addprefix $(OBJDIR)/,$(SRCS:.c=.o) $(AMIGA_ASM:.s=.o)) $(PCPROF_O)
 DEPS     := $(OBJS:.o=.d)
 
 OUT      := dist/GLTron
@@ -110,6 +114,10 @@ $(OBJDIR)/amiga/prof_amiga.o: CFLAGS += -I$(RGL_DIR)/glsmoke
 $(OBJDIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
+
+$(OBJDIR)/%.o: %.s
+	@mkdir -p $(dir $@)
+	$(CC) $(CPUFLAGS) -c -o $@ $<
 
 $(EXE): $(OBJS)
 	@mkdir -p $(OUT)
@@ -154,7 +162,7 @@ autotest: all $(AUTOTEST_CONFIG)
 	@test -f fsuae/local/autotest-System-040.hdf || { echo "no fsuae/local/autotest-System-040.hdf (copy RadeonGL's)"; exit 2; }
 	@test -f dist/Libs/RadeonGL/minigl.library || { echo "no dist/Libs/RadeonGL/minigl.library (RadeonGL 0.11)"; exit 2; }
 	@mkdir -p dist/Test
-	cp test/auto/RunTimedemo test/auto/RunTimedemoExe test/auto/RunCensus test/auto/WaitDone dist/Test/
+	cp test/auto/RunTimedemo test/auto/RunTimedemoExe test/auto/RunTimedemoSnd test/auto/RunCensus test/auto/WaitDone dist/Test/
 	tools/autotest.sh $(AUTOTEST_CONFIG) $(T)
 
 # --- test programs (dist/Test) ------------------------------------------------

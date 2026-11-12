@@ -1,5 +1,6 @@
 /*
- * audio_amiga.c -- GLTron for AmigaOS: the game's sound through AHI.
+ * audio_amiga.c -- GLTron for AmigaOS: the game's sound, through Paula or
+ * AHI.
  *
  * Replaces nebu's C++ sound system (the .cpp files in nebu/audio/) and
  * src/audio/sound_glue.cpp with the same behaviour:
@@ -13,8 +14,21 @@
  * - fx volume, and the menu's switches for effects and music.
  *
  * How: a process of its own ("GLTron sound", priority 10) mixes 16-bit
- * stereo at 22050 Hz and feeds ahi.device (default unit) with two requests
- * in turn (ahir_Link, no gap). The game task computes every voice's volume,
+ * stereo at ~22 kHz in buffers of 1,024 frames. Audio > Sound Output picks
+ * where they go (settings.soundOutput, -P / -A for one run):
+ *
+ * - Paula (the default): Frank Wille's Paula driver from the Amiga port of
+ *   Quake (snd_paula.c) loops a chip-RAM ring on two channels; the mixer
+ *   wakes every 20 ms and writes 8-bit buffers up to two ahead of the play
+ *   position (22,168 Hz on PAL, 22,096 on NTSC: the clock over Paula's
+ *   period). AHI's own software mixing and conversion cost the A4000D
+ *   4.6% of the timedemo (MEASURED 2026-11-12); this way costs only
+ *   GLTron's own mix.
+ * - AHI: ahi.device (default unit) gets two requests in turn (ahir_Link,
+ *   no gap), 16-bit stereo at 22050 Hz. Paula's channels taken by another
+ *   program: AHI instead, said once.
+ *
+ * The game task computes every voice's volume,
  * pan and pitch once a frame (Audio_Idle, floating point) and hands them
  * over as integers under a semaphore; the mixer's inner loop is integer
  * only (16.16 positions, linear interpolation). No FPU in the mixer, and
@@ -23,7 +37,7 @@
  * Music (the .it module in music/) is not played yet: Audio_LoadMusic and
  * friends keep the settings and stay silent.
  *
- * Without ahi.device the game runs silent and says so once.
+ * Without either the game runs silent and says so once.
  *
  * Copyright (C) 2026 Marcus Gerards. Part of GLTron for AmigaOS; licensed
  * like GLTron itself: GNU GPL version 2 or later (see COPYING).
@@ -34,6 +48,7 @@
 #include "video/video.h"
 #include "video/recognizer.h"
 #include "configuration/settings.h"
+#include "snd_paula.h"
 
 #include <exec/types.h>
 #include <exec/memory.h>
@@ -112,6 +127,20 @@ static BYTE mix_done_sig = -1;
 static volatile int mix_opened;     /* 1 = ahi.device open, -1 = failed */
 static WORD *mix_buf[2];
 static LONG *mix_acc;
+static int mix_mute;            /* GLTronTune=V: mix, then send silence */
+
+/* the output: settings.soundOutput 0 Paula, 1 AHI */
+#define SOUND_PAULA 0
+#define SOUND_AHI   1
+#define PAULA_CHUNKS (PAULA_FRAMES / MIX_FRAMES)
+#define PAULA_LEAD   2              /* buffers mixed ahead of Paula */
+static int mix_want;                /* what the mixer is asked for */
+static volatile int mix_out;        /* what it plays through */
+static volatile ULONG mix_rate = MIX_RATE;  /* the output's real rate */
+static int sound_override = -1;     /* -P / -A: this run only */
+static int sound_seen;              /* the setting the mixer was started for */
+static int sound_flip;              /* GLTronTune=W done */
+extern unsigned long amiga_trail_frame;     /* drawGame's frame count */
 
 /* ------------------------------------------------------------------ */
 /* loading a WAV file into a Sample */
@@ -269,8 +298,6 @@ static void MixBuffer(WORD *out)
 	fx_on = parm_fx_on;
 	ReleaseSemaphore(&parm_sem);
 
-	memset(mix_acc, 0, MIX_FRAMES * 2 * sizeof(LONG));
-
 	/* new crashes take free voices (the oldest if none is free) */
 	for (; crash_new > 0; crash_new--) {
 		for (i = 0; i < CRASH_VOICES && v_crash[i].active; i++)
@@ -281,6 +308,25 @@ static void MixBuffer(WORD *out)
 		v_crash[i].pos = 0;
 	}
 
+	/* nothing audible: silence without mixing */
+	{
+		int any = 0;
+		if (fx_on) {
+			for (i = 0; i < PLAYERS; i++)
+				any |= eng[i].on;
+			any |= rec.on;
+			for (i = 0; i < CRASH_VOICES; i++)
+				any |= v_crash[i].active;
+		}
+		if (!any) {
+			for (i = 0; i < CRASH_VOICES; i++)
+				v_crash[i].active = 0;
+			memset(out, 0, MIX_BYTES);
+			return;
+		}
+	}
+	memset(mix_acc, 0, MIX_FRAMES * 2 * sizeof(LONG));
+
 	if (fx_on) {
 		for (i = 0; i < PLAYERS; i++)
 			if (eng[i].on)
@@ -289,7 +335,7 @@ static void MixBuffer(WORD *out)
 		if (rec.on)
 			MixVoice(mix_acc, &samples[SMP_RECOGNIZER], &v_rec, rec.lvol, rec.rvol,
 				 rec.step, 1);
-		crash_step = (samples[SMP_CRASH].rate << 16) / MIX_RATE;
+		crash_step = (samples[SMP_CRASH].rate << 16) / mix_rate;
 		for (i = 0; i < CRASH_VOICES; i++)
 			if (v_crash[i].active)
 				v_crash[i].active = MixVoice(mix_acc, &samples[SMP_CRASH], &v_crash[i],
@@ -307,6 +353,10 @@ static void MixBuffer(WORD *out)
 			x = -32768;
 		out[i] = (WORD) x;
 	}
+	/* measuring aid: the whole mix, nothing heard (what mixing costs,
+	   without sound in the room) */
+	if (mix_mute)
+		memset(out, 0, MIX_BYTES);
 }
 
 static void SendBuffer(struct AHIRequest *req, WORD *buf, struct AHIRequest *link)
@@ -323,7 +373,9 @@ static void SendBuffer(struct AHIRequest *req, WORD *buf, struct AHIRequest *lin
 	SendIO((struct IORequest *) req);
 }
 
-static void MixerProc(void)
+/* AHI: two requests in turn; returns when told to quit (or if ahi.device
+   did not open: mix_opened -1) */
+static void AhiLoop(void)
 {
 	struct MsgPort *port;
 	struct AHIRequest *req[2] = { NULL, NULL };
@@ -345,6 +397,8 @@ static void MixerProc(void)
 			req[1]->ahir_Std.io_Message.mn_ReplyPort = port;
 		}
 	}
+	mix_rate = MIX_RATE;
+	mix_out = SOUND_AHI;
 	mix_opened = (opened && req[1] != NULL) ? 1 : -1;
 	Signal(mix_parent, 1UL << mix_done_sig);    /* "started": the answer is in mix_opened */
 
@@ -383,6 +437,43 @@ static void MixerProc(void)
 		DeleteIORequest((struct IORequest *) req[0]);
 	if (port != NULL)
 		DeleteMsgPort(port);
+}
+
+/* Paula: every 20 ms, the buffers up to PAULA_LEAD ahead of the one Paula
+   plays (46 to 93 ms of sound); behind (the mixer starved), it starts again
+   one buffer ahead */
+static void PaulaLoop(void)
+{
+	int next = -1, p, d;
+
+	while (!(SetSignal(0, 0) & SIGBREAKF_CTRL_C)) {
+		p = (int) (Paula_Position() / MIX_FRAMES);
+		d = (next - p) & (PAULA_CHUNKS - 1);
+		if (next < 0 || d == 0 || d > PAULA_LEAD + 1)
+			next = (p + 1) & (PAULA_CHUNKS - 1);
+		while (((next - p) & (PAULA_CHUNKS - 1)) <= PAULA_LEAD) {
+			MixBuffer(mix_buf[0]);
+			Paula_Store((ULONG) next * MIX_FRAMES, mix_buf[0], MIX_FRAMES);
+			next = (next + 1) & (PAULA_CHUNKS - 1);
+		}
+		Delay(1);
+	}
+}
+
+static void MixerProc(void)
+{
+	ULONG rate;
+
+	if (mix_want == SOUND_PAULA && Paula_Open(&rate)) {
+		mix_rate = rate;
+		mix_out = SOUND_PAULA;
+		mix_opened = 1;
+		Signal(mix_parent, 1UL << mix_done_sig);    /* "started" */
+		PaulaLoop();
+		Paula_Close();
+	} else {
+		AhiLoop();      /* also when Paula's channels are taken */
+	}
 
 	/* gone before the parent runs on: our code is in its seglist */
 	Forbid();
@@ -510,7 +601,9 @@ static void ToParm(struct VoiceParm *p, int on, float pan, float vol, float shif
 	if (r > 1.0f) r = 1.0f;
 	p->lvol = (LONG) (l * VOL_ONE);
 	p->rvol = (LONG) (r * VOL_ONE);
-	p->step = (ULONG) ((float) s->rate / MIX_RATE * shift * 65536.0f);
+	if (p->lvol == 0 && p->rvol == 0)
+		p->on = 0;      /* would add only zeros */
+	p->step = (ULONG) ((float) s->rate / (float) mix_rate * shift * 65536.0f);
 }
 
 /* ------------------------------------------------------------------ */
@@ -525,11 +618,74 @@ static void ToParm(struct VoiceParm *p, int on, float pan, float vol, float shif
 static char *sample_names[SMP_COUNT];
 static int audio_deferred;
 
+/* the output wanted now: -P / -A for this run, else the setting */
+static int SoundWanted(void)
+{
+	if (sound_override >= 0)
+		return sound_override;
+	return gSettingsCache.sound_output == SOUND_AHI ? SOUND_AHI : SOUND_PAULA;
+}
+
+/* the mixer process on the wanted output (Paula falls back to AHI); 0 if
+   neither plays */
+static int StartMixer(void)
+{
+	sound_seen = gSettingsCache.sound_output;
+	mix_want = SoundWanted();
+	mix_opened = 0;
+	SetSignal(0, 1UL << mix_done_sig);
+	mix_proc = CreateNewProcTags(NP_Entry, (ULONG) MixerProc,
+				     NP_Name, (ULONG) "GLTron sound",
+				     NP_Priority, 10,
+				     NP_StackSize, 8192,
+				     TAG_DONE);
+	if (mix_proc == NULL) {
+		fprintf(stderr, "[sound] the mixer process did not start: no sound\n");
+		return 0;
+	}
+	Wait(1UL << mix_done_sig);
+	if (mix_opened != 1) {
+		/* it has ended (or is ending) by itself */
+		Wait(1UL << mix_done_sig);
+		mix_proc = NULL;
+		fprintf(stderr, "[sound] %sahi.device (unit 0) did not open: no sound\n",
+			mix_want == SOUND_PAULA ? "Paula's channels taken and " : "");
+		return 0;
+	}
+	if (mix_out == SOUND_PAULA)
+		fprintf(stderr, "[sound] Paula, %lu Hz 8-bit stereo (Frank Wille's driver)\n",
+			(unsigned long) mix_rate);
+	else
+		fprintf(stderr, "[sound] %sAHI, %d Hz 16-bit stereo\n",
+			mix_want == SOUND_PAULA ? "Paula's channels taken: " : "", MIX_RATE);
+	return 1;
+}
+
+/* Audio > Sound Output changed: the mixer again on the other output, the
+   samples kept */
+static void RestartMixer(void)
+{
+	if (mix_proc != NULL) {
+		Signal((struct Task *) mix_proc, SIGBREAKF_CTRL_C);
+		Wait(1UL << mix_done_sig);
+		mix_proc = NULL;
+	}
+	if (!StartMixer())
+		audio_ok = 0;
+}
+
+/* -P / -A (src/input/input.c): the output for this run, not saved */
+void Amiga_SoundOutput(int paula)
+{
+	sound_override = paula ? SOUND_PAULA : SOUND_AHI;
+}
+
 static int AudioOpen(void)
 {
 	if (audio_ok || mix_proc != NULL)
 		return audio_ok;
 	InitSemaphore(&parm_sem);
+	mix_mute = Amiga_Tune('V');     /* read here, by the game's task */
 	mix_buf[0] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
 	mix_buf[1] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
 	mix_acc = AllocVec(MIX_FRAMES * 2 * sizeof(LONG), MEMF_ANY);
@@ -541,29 +697,11 @@ static int AudioOpen(void)
 	}
 	parm_fx_on = 0;     /* the mixer stays quiet until Audio_Start */
 	mix_parent = FindTask(NULL);
-	mix_opened = 0;
-	SetSignal(0, 1UL << mix_done_sig);
-	mix_proc = CreateNewProcTags(NP_Entry, (ULONG) MixerProc,
-				     NP_Name, (ULONG) "GLTron sound",
-				     NP_Priority, 10,
-				     NP_StackSize, 8192,
-				     TAG_DONE);
-	if (mix_proc == NULL) {
-		fprintf(stderr, "[sound] the mixer process did not start: no sound\n");
-		Amiga_AudioShutdown();
-		return 0;
-	}
-	Wait(1UL << mix_done_sig);
-	if (mix_opened != 1) {
-		/* it has ended (or is ending) by itself */
-		Wait(1UL << mix_done_sig);
-		mix_proc = NULL;
-		fprintf(stderr, "[sound] ahi.device (unit 0) did not open: no sound\n");
+	if (!StartMixer()) {
 		Amiga_AudioShutdown();
 		return 0;
 	}
 	audio_ok = 1;
-	fprintf(stderr, "[sound] AHI, %d Hz 16-bit stereo\n", MIX_RATE);
 	return 1;
 }
 
@@ -573,7 +711,7 @@ void Audio_Init(void)
 		AudioOpen();
 	} else {
 		audio_deferred = 1;
-		fprintf(stderr, "[sound] off: AHI not opened\n");
+		fprintf(stderr, "[sound] off: neither Paula nor AHI opened\n");
 	}
 }
 
@@ -753,6 +891,18 @@ void Audio_Idle(void)
 		AudioOpenLate();
 	if (!audio_ok)
 		return;
+	/* measuring aid GLTronTune=W: the output switched at frame 100, as from
+	   the menu (tests the live restart without anybody at the keyboard) */
+	if (amiga_trail_frame == 100 && sound_flip == 0 && Amiga_Tune('W')) {
+		sound_flip = 1;
+		gSettingsCache.sound_output ^= 1;
+	}
+	if (gSettingsCache.sound_output != sound_seen) {
+		sound_override = -1;    /* the menu decides from now on */
+		RestartMixer();
+		if (!audio_ok)
+			return;
+	}
 
 	memset(eng, 0, sizeof(eng));
 	memset(&rec, 0, sizeof(rec));

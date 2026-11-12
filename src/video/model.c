@@ -10,6 +10,9 @@
 
 extern void readMaterialLibrary(char *buf, Mesh *pMesh);
 extern void setMaterial(char *buf, Mesh *pMesh, int *iGroup);
+#ifdef GLTRON_AMIGA
+static void computeFaceSpheres(Mesh *pMesh, MeshType iType);
+#endif
 
 void readVector(char *buf, vec3 *pVertex ) {
   if( sscanf(buf, " %f %f %f ", 
@@ -152,6 +155,9 @@ Mesh* readMeshFromFile(const char *filename, MeshType iType) {
   {
     int nVertices = 0;
     int **lookup = malloc( sizeof(int*) * iVertex );
+#ifdef GLTRON_AMIGA
+    int *obj_of;    /* a vertex's position: its line in the file */
+#endif
 
     for(i = 0; i < iVertex; i++) {
       lookup[i] = malloc( sizeof(int) * iNormal );
@@ -192,6 +198,9 @@ Mesh* readMeshFromFile(const char *filename, MeshType iType) {
     pMesh->nVertices = nVertices;
     pMesh->pVertices = malloc( sizeof(GLfloat) * 3 * nVertices );
     pMesh->pNormals = malloc( sizeof(GLfloat) * 3 * nVertices );
+#ifdef GLTRON_AMIGA
+    obj_of = malloc( sizeof(int) * (nVertices > 0 ? nVertices : 1) );
+#endif
     for(i = 0; i < iVertex; i++) {
       for(j = 0; j < iNormal; j++) {
 	int vertex = lookup[ i ][ j ];
@@ -200,6 +209,10 @@ Mesh* readMeshFromFile(const char *filename, MeshType iType) {
 	    *(pMesh->pVertices + 3 * vertex + k) = pVertices[ i ].v[k];
 	    *(pMesh->pNormals + 3 * vertex + k) = pNormals[ j ].v[k];
 	  }
+#ifdef GLTRON_AMIGA
+	  if(obj_of != NULL)
+	    obj_of[ vertex ] = i;
+#endif
 	}
       }
     }
@@ -244,6 +257,61 @@ Mesh* readMeshFromFile(const char *filename, MeshType iType) {
     }
     // printf("[scenegraph] vertices: %d, faces: %d\n", nVertices, iFace);
 
+#ifdef GLTRON_AMIGA
+    /* GLTron for AmigaOS: the shadows' copy (drawModelShadow). A shadow is
+       drawn with lighting off in one colour, so a vertex's normal changes
+       nothing in it -- but the arrays above hold a position once for every
+       normal it meets (the high cycle: 3451 vertices, 686 positions). Here
+       every position once, numbered in the order the faces first use it
+       (the same floats: both copies come from pVertices), and the faces of
+       all materials in their order: the same triangles in the same order
+       from a fifth of the bytes. Without the memory the shadows take the
+       full arrays (pShadowVertices NULL). */
+    pMesh->pShadowVertices = NULL;
+    pMesh->pShadowIndices = NULL;
+    pMesh->nShadowVertices = 0;
+    pMesh->nShadowIndices = 0;
+    {
+      int *shadow_of = malloc( sizeof(int) * (iVertex > 0 ? iVertex : 1) );
+      int total = 0, n = 0, q = 0, m;
+
+      for(m = 0; m < pMesh->nMaterials; m++)
+	total += iFaceSize * pMesh->pnFaces[m];
+      pMesh->pShadowVertices = malloc( sizeof(GLfloat) * 3 * (iVertex > 0 ? iVertex : 1) );
+      pMesh->pShadowIndices = malloc( sizeof(GLshort) * (total > 0 ? total : 1) );
+      if(obj_of != NULL && shadow_of != NULL &&
+	 pMesh->pShadowVertices != NULL && pMesh->pShadowIndices != NULL) {
+	for(i = 0; i < iVertex; i++)
+	  shadow_of[i] = -1;
+	for(m = 0; m < pMesh->nMaterials; m++) {
+	  for(j = 0; j < iFaceSize * pMesh->pnFaces[m]; j++) {
+	    int o = obj_of[ pMesh->ppIndices[m][j] ];
+	    if(shadow_of[o] == -1) {
+	      shadow_of[o] = n;
+	      for(k = 0; k < 3; k++)
+		pMesh->pShadowVertices[3 * n + k] = pVertices[o].v[k];
+	      n++;
+	    }
+	    pMesh->pShadowIndices[q++] = shadow_of[o];
+	  }
+	}
+	pMesh->nShadowVertices = n;
+	pMesh->nShadowIndices = total;
+      } else {
+	free(pMesh->pShadowVertices);
+	free(pMesh->pShadowIndices);
+	pMesh->pShadowVertices = NULL;
+	pMesh->pShadowIndices = NULL;
+      }
+      free(shadow_of);
+      free(obj_of);
+    }
+    /* and the lookup table's rows, iVertex x iNormal ints (9.5 MB for the
+       high cycle, 11 MB for all models), were never freed */
+    for(i = 0; i < iVertex; i++)
+      free(lookup[i]);
+#endif
+
     free(lookup);
     free(pVertices);
     free(pNormals);
@@ -257,9 +325,64 @@ Mesh* readMeshFromFile(const char *filename, MeshType iType) {
     }
   }
   computeBBox(pMesh);
+#ifdef GLTRON_AMIGA
+  computeFaceSpheres(pMesh, iType);
+#endif
 
   return pMesh;
 }
+
+#ifdef GLTRON_AMIGA
+/* GLTron for AmigaOS: for the explosion's view test (drawModelExplosion)
+   every triangle's centre and the distance of its farthest corner, and the
+   longest normal. A fragment moves rigidly, so its sphere moves with it.
+   Quad meshes never explode: none for them (pFaceSpheres NULL, no test). */
+static void computeFaceSpheres(Mesh *pMesh, MeshType iType) {
+  int m, j, k, q, total = 0;
+  double c[3], d, r, len;
+
+  pMesh->pFaceSpheres = NULL;
+  pMesh->fMaxNormal = 0;
+  if(iType != TRI_MESH)
+    return;
+  for(m = 0; m < pMesh->nMaterials; m++)
+    total += pMesh->pnFaces[m];
+  pMesh->pFaceSpheres = malloc( sizeof(GLfloat) * 4 * (total > 0 ? total : 1) );
+  if(pMesh->pFaceSpheres == NULL)
+    return;
+  q = 0;
+  for(m = 0; m < pMesh->nMaterials; m++) {
+    for(j = 0; j < pMesh->pnFaces[m]; j++) {
+      GLshort *ix = pMesh->ppIndices[m] + 3 * j;
+      for(k = 0; k < 3; k++)
+        c[k] = ((double) pMesh->pVertices[3 * ix[0] + k] +
+                pMesh->pVertices[3 * ix[1] + k] +
+                pMesh->pVertices[3 * ix[2] + k]) / 3.0;
+      r = 0;
+      for(k = 0; k < 3; k++) {
+        double dx = pMesh->pVertices[3 * ix[k] + 0] - c[0];
+        double dy = pMesh->pVertices[3 * ix[k] + 1] - c[1];
+        double dz = pMesh->pVertices[3 * ix[k] + 2] - c[2];
+        d = sqrt(dx * dx + dy * dy + dz * dz);
+        if(d > r)
+          r = d;
+      }
+      pMesh->pFaceSpheres[4 * q + 0] = (GLfloat) c[0];
+      pMesh->pFaceSpheres[4 * q + 1] = (GLfloat) c[1];
+      pMesh->pFaceSpheres[4 * q + 2] = (GLfloat) c[2];
+      pMesh->pFaceSpheres[4 * q + 3] = (GLfloat) r;
+      q++;
+    }
+  }
+  for(j = 0; j < pMesh->nVertices; j++) {
+    len = sqrt((double) pMesh->pNormals[3 * j] * pMesh->pNormals[3 * j] +
+               (double) pMesh->pNormals[3 * j + 1] * pMesh->pNormals[3 * j + 1] +
+               (double) pMesh->pNormals[3 * j + 2] * pMesh->pNormals[3 * j + 2]);
+    if(len > pMesh->fMaxNormal)
+      pMesh->fMaxNormal = (float) len;
+  }
+}
+#endif
 
 void drawModel(Mesh *pMesh, MeshType iType) {
   int i;
@@ -291,12 +414,10 @@ void drawModel(Mesh *pMesh, MeshType iType) {
      minigl.library may then keep them on the card -- and, where the
      library names it (RadeonGL), marked static: its upload cache then
      knows them by address instead of reading them every frame. */
-  if(!Amiga_Tune('M')) {
-  if(Amiga_GLStaticArrays()) {
+  if(!Amiga_Tune('M') && Amiga_GLStaticArrays()) {
     glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_NICEST);
     glHint(GL_RGL_STATIC_INDICES_HINT, GL_NICEST);
-  }
-  glLockArraysEXT(0, pMesh->nVertices);
+    glLockArraysEXT(0, pMesh->nVertices);
   }
 #endif
   for(i = 0; i < pMesh->nMaterials; i++) {
@@ -309,25 +430,223 @@ void drawModel(Mesh *pMesh, MeshType iType) {
     glMaterialf(GL_FRONT, GL_SHININESS,
 		pMesh->pMaterials[i].shininess);
 
+#ifdef GLTRON_AMIGA
+    /* Other minigl.libraries than RadeonGL: immediate mode with a normal
+       per vertex. PiStorm3D 30.0 lights normal arrays with the draw's FIRST
+       normal only (MiniGL session's source analysis, 2026-11-12): the
+       cycles and the Recognizer shaded flat. Its 4096-vertex buffer
+       (video_amiga.c) holds a whole material of the largest model. */
+    if(!Amiga_GLStaticArrays()) {
+      int f, n = iFaceSize * pMesh->pnFaces[i];
+      GLshort *ix = pMesh->ppIndices[i];
+      glBegin(primitive);
+      for(f = 0; f < n; f++) {
+        glNormal3fv(pMesh->pNormals + 3 * ix[f]);
+        glVertex3fv(pMesh->pVertices + 3 * ix[f]);
+      }
+      glEnd();
+    } else
+#endif
     glDrawElements(primitive, iFaceSize * pMesh->pnFaces[i],
 		   GL_UNSIGNED_SHORT, pMesh->ppIndices[i]);
 
     polycount += pMesh->pnFaces[i];
   }
 #ifdef GLTRON_AMIGA
-  if(!Amiga_Tune('M')) {
-  glUnlockArraysEXT();
-  if(Amiga_GLStaticArrays()) {
+  if(!Amiga_Tune('M') && Amiga_GLStaticArrays()) {
+    glUnlockArraysEXT();
     glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_DONT_CARE);
     glHint(GL_RGL_STATIC_INDICES_HINT, GL_DONT_CARE);
-  }
   }
 #endif
 
 }
 
+#ifdef GLTRON_AMIGA
+/* GLTron for AmigaOS: a model's shadow (drawCycleShadow,
+   drawRecognizerShadow: lighting off, one colour) from the shadows' copy
+   (readMeshFromFile): the same triangles in the same order, every position
+   once. On RadeonGL 0.11 the shadows were most of the vertex bytes sent
+   each frame -- 12 bytes for each of a cycle's 3451 vertices, which hold
+   686 positions (~82 KB a frame, MEASURED 2026-11-12, A4000D) -- and both
+   copied and packed them every frame (its cache keeps no unlit layout).
+   It leaves the state drawModel leaves: both arrays enabled, drawModel's
+   pointers, the last material set and, on the immediate way, the last
+   vertex's normal current. */
+void drawModelShadow(Mesh *pMesh, MeshType iType) {
+  int i, f, q, n;
+  int iFaceSize = (iType == QUAD_MESH) ? 4 : 3;
+  GLenum primitive = (iType == QUAD_MESH) ? GL_QUADS : GL_TRIANGLES;
+  GLfloat *last_normal = NULL;
+  Material *mat;
+
+  if(pMesh->pShadowVertices == NULL || Amiga_Tune('H')) {
+    drawModel(pMesh, iType);    /* H: measuring aid, the full arrays */
+    return;
+  }
+
+  glEnableClientState(GL_VERTEX_ARRAY);
+  glEnableClientState(GL_NORMAL_ARRAY);
+  glNormalPointer(GL_FLOAT, 0, pMesh->pNormals);
+
+  if(!Amiga_GLStaticArrays()) {
+    /* immediate mode, a glBegin per material as drawModel (PiStorm3D's
+       vertex buffer); no normals, the last one at the end */
+    q = 0;
+    for(i = 0; i < pMesh->nMaterials; i++) {
+      n = iFaceSize * pMesh->pnFaces[i];
+      if(n == 0)
+        continue;
+      glBegin(primitive);
+      for(f = 0; f < n; f++)
+        glVertex3fv(pMesh->pShadowVertices + 3 * pMesh->pShadowIndices[q + f]);
+      glEnd();
+      q += n;
+      last_normal = pMesh->pNormals + 3 * pMesh->ppIndices[i][n - 1];
+    }
+    if(last_normal != NULL)
+      glNormal3fv(last_normal);
+  } else {
+    /* RadeonGL: one draw, locked and marked static like drawModel's */
+    glVertexPointer(3, GL_FLOAT, 0, pMesh->pShadowVertices);
+    if(!Amiga_Tune('M')) {
+      glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_NICEST);
+      glHint(GL_RGL_STATIC_INDICES_HINT, GL_NICEST);
+      glLockArraysEXT(0, pMesh->nShadowVertices);
+    }
+    glDrawElements(primitive, pMesh->nShadowIndices, GL_UNSIGNED_SHORT,
+                   pMesh->pShadowIndices);
+    if(!Amiga_Tune('M')) {
+      glUnlockArraysEXT();
+      glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_DONT_CARE);
+      glHint(GL_RGL_STATIC_INDICES_HINT, GL_DONT_CARE);
+    }
+  }
+  glVertexPointer(3, GL_FLOAT, 0, pMesh->pVertices);
+
+  /* the materials: drawModel sets each before its faces; with lighting
+     off only the last one stays */
+  if(pMesh->nMaterials > 0) {
+    mat = pMesh->pMaterials + pMesh->nMaterials - 1;
+    glMaterialfv(GL_FRONT, GL_AMBIENT, mat->ambient);
+    glMaterialfv(GL_FRONT, GL_DIFFUSE, mat->diffuse);
+    glMaterialfv(GL_FRONT, GL_SPECULAR, mat->specular);
+    glMaterialf(GL_FRONT, GL_SHININESS, mat->shininess);
+  }
+  for(i = 0; i < pMesh->nMaterials; i++)
+    polycount += pMesh->pnFaces[i];
+}
+#endif
+
+#ifdef GLTRON_AMIGA
+/* GLTron for AmigaOS: explosion fragments wholly outside the view are not
+   sent. A triangle entirely beyond one plane of the view volume gives no
+   pixel -- the card clips it away -- so leaving it out draws the same
+   picture; a fragment counts as outside only when its whole sphere lies
+   beyond a plane by a margin (EXP_CULL_MARGIN, object units: the cycle is
+   ~7 long), far more than any rounding. Each fragment vertex costs ~12 us
+   on the A4000D (RadeonGL immediate mode + the bus); the test is one
+   sphere per fragment, and none when the whole explosion lies inside.
+   GLTronTune=F switches it off; the timedemo prints the counts. */
+#define EXP_CULL_MARGIN 0.25f
+#define EXP_FRAMES 1024
+static unsigned long exp_faces, exp_culled;
+static unsigned short exp_frame_culled[EXP_FRAMES];   /* by drawGame frame */
+extern unsigned long amiga_trail_frame;
+
+void Amiga_ExplosionStats(unsigned long *faces, unsigned long *culled) {
+  int f, first = -1;
+  *faces = exp_faces;
+  *culled = exp_culled;
+  /* the frames that left fragments out, as ranges (for the pixel A/B) */
+  for(f = 0; f <= EXP_FRAMES; f++) {
+    int on = f < EXP_FRAMES && exp_frame_culled[f] != 0;
+    if(on && first < 0)
+      first = f;
+    if(!on && first >= 0) {
+      fprintf(stderr, "[explosion] frames %d-%d left fragments out\n", first, f - 1);
+      first = -1;
+    }
+  }
+}
+
+/* the view volume's six planes in the current model's coordinates, each
+   scaled to unit normal (inside: n.p + d >= 0); 0 if the library does not
+   give the matrices */
+static int explosionPlanes(float pl[6][4]) {
+  GLfloat p[16], mv[16], c[16];
+  float len;
+  int i, j, k;
+
+  for(i = 0; i < 16; i++)
+    p[i] = mv[i] = 1e30f;
+  glGetFloatv(GL_PROJECTION_MATRIX, p);
+  glGetFloatv(GL_MODELVIEW_MATRIX, mv);
+  for(i = 0; i < 16; i++)
+    if(p[i] == 1e30f || mv[i] == 1e30f)
+      return 0;
+  /* c = p * mv (column-major) */
+  for(j = 0; j < 4; j++)
+    for(i = 0; i < 4; i++) {
+      float sum = 0;
+      for(k = 0; k < 4; k++)
+        sum += p[k * 4 + i] * mv[j * 4 + k];
+      c[j * 4 + i] = sum;
+    }
+  /* row r of c: (c[r], c[4 + r], c[8 + r], c[12 + r]); planes w +- x, y, z */
+  for(i = 0; i < 6; i++) {
+    int r = i / 2;
+    float sgn = (i & 1) ? -1.0f : 1.0f;
+    for(k = 0; k < 4; k++)
+      pl[i][k] = c[k * 4 + 3] + sgn * c[k * 4 + r];
+    len = sqrtf(pl[i][0] * pl[i][0] + pl[i][1] * pl[i][1] + pl[i][2] * pl[i][2]);
+    if(!(len > 1e-6f))
+      return 0;
+    for(k = 0; k < 4; k++)
+      pl[i][k] /= len;
+  }
+  return 1;
+}
+#endif
+
 void drawModelExplosion(Mesh *pMesh, float fRadius) {
   int i, j, k;
+#ifdef GLTRON_AMIGA
+  float planes[6][4];
+  int cull = 0;         /* 0 all drawn, 1 a test per fragment, 2 none drawn */
+  int nact = 0;         /* the planes that cut the explosion: only these */
+  int q = 0;            /* the fragment's place in pFaceSpheres */
+#endif
+#ifdef GLTRON_AMIGA
+  if(Amiga_Tune('Z'))       /* measuring aid: what the fragments cost */
+    return;
+  if(!Amiga_Tune('F') && pMesh->pFaceSpheres != NULL && explosionPlanes(planes)) {
+    /* the whole explosion: every moved vertex lies within R of the model's
+       centre (its box's half diagonal + the farthest a fragment flies:
+       fRadius times the longest normal plus the longest vector below) */
+    float cx = pMesh->BBox.vMin.v[0] + pMesh->BBox.vSize.v[0] / 2;
+    float cy = pMesh->BBox.vMin.v[1] + pMesh->BBox.vSize.v[1] / 2;
+    float cz = pMesh->BBox.vMin.v[2] + pMesh->BBox.vSize.v[2] / 2;
+    float R = length(pMesh->BBox.vSize.v) / 2 +
+      fRadius * (pMesh->fMaxNormal + 0.15f) + EXP_CULL_MARGIN;
+    /* a plane with the whole sphere inside can leave no fragment out (a
+       fragment's sphere lies within R - EXP_CULL_MARGIN of the centre):
+       the fragments are tested against the planes that cut it only; all
+       of it beyond one plane: no fragment is drawn */
+    for(i = 0; i < 6; i++) {
+      float dist = planes[i][0] * cx + planes[i][1] * cy + planes[i][2] * cz + planes[i][3];
+      if(dist < -R)
+        cull = 2;
+      else if(dist < R) {
+        for(k = 0; k < 4; k++)
+          planes[nact][k] = planes[i][k];
+        nact++;
+      }
+    }
+    if(cull != 2 && nact > 0)
+      cull = 1;
+  }
+#endif
 #define EXP_VECTORS 10
   float vectors[][3] = {
     { 0.03f, -0.06f, -0.07f }, 
@@ -375,6 +694,18 @@ void drawModelExplosion(Mesh *pMesh, float fRadius) {
       continue;
     }
 #endif
+#ifdef GLTRON_AMIGA
+    if(cull == 2) {         /* all of it outside the view (the materials
+                               above still set: the state stays as drawn) */
+      exp_faces += pMesh->pnFaces[i];
+      exp_culled += pMesh->pnFaces[i];
+      if(amiga_trail_frame < EXP_FRAMES && pMesh->pnFaces[i] > 0)
+        exp_frame_culled[amiga_trail_frame] = 1;
+      polycount += pMesh->pnFaces[i];
+      q += pMesh->pnFaces[i];
+      continue;
+    }
+#endif
     /* GLTron for AmigaOS: one glBegin per material. Each triangle used to
        get its own glPushMatrix/glTranslatef/glBegin/glEnd/glPopMatrix -- a
        new transform for every triangle, about 1,200 per exploding cycle
@@ -393,6 +724,24 @@ void drawModelExplosion(Mesh *pMesh, float fRadius) {
       ox = fRadius * (*(normal + 0) + vectors[j % EXP_VECTORS][0]);
       oy = fRadius * (*(normal + 1) + vectors[j % EXP_VECTORS][1]);
       oz = fabsf(fRadius * (*(normal + 2) + vectors[j % EXP_VECTORS][2]) );
+#ifdef GLTRON_AMIGA
+      exp_faces++;
+      if(cull) {
+        const GLfloat *sp = pMesh->pFaceSpheres + 4 * (q + j);
+        float sx = sp[0] + ox, sy = sp[1] + oy, sz = sp[2] + oz;
+        float lim = -(sp[3] + EXP_CULL_MARGIN);
+        int pl, out = 0;
+        for(pl = 0; pl < nact && !out; pl++)
+          out = planes[pl][0] * sx + planes[pl][1] * sy + planes[pl][2] * sz +
+            planes[pl][3] < lim;
+        if(out) {
+          exp_culled++;
+          if(amiga_trail_frame < EXP_FRAMES && exp_frame_culled[amiga_trail_frame] < 65535)
+            exp_frame_culled[amiga_trail_frame]++;
+          continue;
+        }
+      }
+#endif
       for(k = 0; k < 3; k++) {
         normal = pMesh->pNormals + 3 * pMesh->ppIndices[i][3 * j + k];
         vertex = pMesh->pVertices + 3 * pMesh->ppIndices[i][3 * j + k];
@@ -403,6 +752,9 @@ void drawModelExplosion(Mesh *pMesh, float fRadius) {
     }
     glEnd();
     polycount += pMesh->pnFaces[i];
+#ifdef GLTRON_AMIGA
+    q += pMesh->pnFaces[i];
+#endif
   }
 }
 

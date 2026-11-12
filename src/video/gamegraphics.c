@@ -23,6 +23,9 @@ void drawGame(void) {
   GLint i;
 
   polycount = 0;
+#ifdef GLTRON_AMIGA
+  amiga_trail_frame++;      /* trail meshes are built once a frame */
+#endif
 
   glEnable(GL_DEPTH_TEST);
 
@@ -129,6 +132,10 @@ void drawCycleShadow(PlayerVisual *pV, Player *p, int lod, int drawTurn) {
 
   if(pV->exp_radius != 0)
     return;
+#ifdef GLTRON_AMIGA
+  if(Amiga_Tune('S'))       /* measuring aid: what the cycle shadows cost */
+    return;
+#endif
 
   cycle = lightcycle[lod];
 
@@ -166,7 +173,11 @@ void drawCycleShadow(PlayerVisual *pV, Player *p, int lod, int drawTurn) {
 
   /* render */
 
+#ifdef GLTRON_AMIGA
+  drawModelShadow(cycle, TRI_MESH);   /* positions once each (model.c) */
+#else
   drawModel(cycle, TRI_MESH);
+#endif
 
   /* restore */
 
@@ -251,8 +262,17 @@ void drawCycle(Player *p, PlayerVisual *pV, int lod, int drawTurn) {
     glTranslatef(0, 0, cycle->BBox.vSize.v[2] / 2);
 
 #ifdef GLTRON_AMIGA
-    if(Amiga_Tune('L'))
-      cycle = lightcycle[LC_LOD - 1];
+    /* Detail Options > Explosion Detail: the fragments from a simpler model
+       than the cycle's own (never a finer one); after the translation
+       above, which keeps the cycle model's height */
+    {
+      int el = gSettingsCache.explosion_detail;
+      if(el < lod)
+        el = lod;
+      if(el > LC_LOD - 1)
+        el = LC_LOD - 1;
+      cycle = lightcycle[el];
+    }
 #endif
     drawModelExplosion(cycle, pV->exp_radius);
   }
@@ -410,14 +430,22 @@ void drawCam(Player *p, PlayerVisual* pV) {
 
 	{
 		TrailMesh mesh;
+#ifdef GLTRON_AMIGA
+		if(trailMeshScratch(&mesh))
+#else
 		mesh.pVertices = (vec3*) malloc(1000 * sizeof(vec3));
 		mesh.pNormals = (vec3*) malloc(1000 * sizeof(vec3));
 		mesh.pColors = (unsigned char*) malloc(1000 * 4 * sizeof(float));
 		mesh.pTexCoords = (vec2*) malloc(1000 * sizeof(vec2));
 		mesh.pIndices = (unsigned short*) malloc(1000 * 2);
+#endif
 
 		for(i = 0; i < game->players; i++) {
 			if (game->player[i].data->trail_height > 0 ) {
+#ifdef GLTRON_AMIGA
+				if(!trailMeshCached(game->player + i, gPlayerVisuals + i, &mesh))
+					continue;
+#else
 				int vOffset = 0;
 				int iOffset = 0;
 				mesh.iUsed = 0;
@@ -425,16 +453,19 @@ void drawCam(Player *p, PlayerVisual* pV) {
 											&mesh, &vOffset, &iOffset);
 				bowGeometry(game->player + i, gPlayerVisuals + i,
 										&mesh, &vOffset, &iOffset);
+#endif
 				trailStatesNormal(game->player + i, gScreen->textures[TEX_DECAL]);
 				trailRender(&mesh);
 				trailStatesRestore();
 			}
 		}
+#ifndef GLTRON_AMIGA
 		free(mesh.pVertices);
 		free(mesh.pNormals);
 		free(mesh.pColors);
 		free(mesh.pTexCoords);
 		free(mesh.pIndices);
+#endif
 	}
 
   glDisable(GL_POLYGON_OFFSET_FILL);

@@ -1,6 +1,16 @@
 #include "video/trail_geometry.h"
+
+#ifdef GLTRON_AMIGA
+/* which arrays trailRender draws from: all four after trailStatesNormal,
+   positions only after trailStatesShadowed (the shadow's own colour) --
+   the immediate-mode path below follows it */
+static int trail_full_states = 1;
+#endif
 								 
 void trailStatesNormal(Player *pPlayer, int texture) {
+#ifdef GLTRON_AMIGA
+	trail_full_states = 1;
+#endif
 	glEnableClientState(GL_VERTEX_ARRAY);
 	glEnableClientState(GL_NORMAL_ARRAY);
 	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
@@ -30,6 +40,9 @@ void trailStatesNormal(Player *pPlayer, int texture) {
 }
 
 void trailStatesShadowed(void) {
+#ifdef GLTRON_AMIGA
+	trail_full_states = 0;
+#endif
 	glEnableClientState(GL_VERTEX_ARRAY);
 	glDisableClientState(GL_NORMAL_ARRAY);
 	glDisableClientState(GL_TEXTURE_COORD_ARRAY);
@@ -55,6 +68,16 @@ void trailStatesRestore(void) {
 void trailRender(TrailMesh *pMesh) {
 	if(pMesh->iUsed == 0)
 		return;
+#ifdef GLTRON_AMIGA
+	if(Amiga_Tune('R')) {   /* measuring aid: what the trails cost --
+	                           the client states still go off below */
+		glDisableClientState(GL_VERTEX_ARRAY);
+		glDisableClientState(GL_NORMAL_ARRAY);
+		glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+		glDisableClientState(GL_COLOR_ARRAY);
+		return;
+	}
+#endif
 	
 	glVertexPointer(3, GL_FLOAT, 0, pMesh->pVertices);
 	glNormalPointer(GL_FLOAT, 0, pMesh->pNormals);
@@ -64,6 +87,24 @@ void trailRender(TrailMesh *pMesh) {
 	checkGLError("texcoord pointer");
 
 #ifdef GLTRON_AMIGA
+	/* Other minigl.libraries than RadeonGL: immediate mode (PiStorm3D 30.0
+	   lights a normal array with its first normal only -- every trail wall
+	   would take the first one's light). Colours through the colour
+	   material, as from the array. */
+	if(!Amiga_GLStaticArrays()) {
+		unsigned int k;
+		glBegin(GL_TRIANGLES);
+		for(k = 0; k < pMesh->iUsed; k++) {
+			unsigned short v = pMesh->pIndices[k];
+			if(trail_full_states) {
+				glColor4ubv(pMesh->pColors + 4 * v);
+				glTexCoord2fv(pMesh->pTexCoords[v].v);
+				glNormal3fv(pMesh->pNormals[v].v);
+			}
+			glVertex3fv(pMesh->pVertices[v].v);
+		}
+		glEnd();
+	} else
 	/* GLTron for AmigaOS: locked, so a minigl.library may stream the
 	   trail from the card (RadeonGL draws only locked arrays there); the
 	   vertex count is the largest index + 1 */

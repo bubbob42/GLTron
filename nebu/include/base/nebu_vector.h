@@ -50,4 +50,8 @@ float vec2Dot(const vec2 *pV1, const vec2 *pV2);
 
 float vec2Length(const vec2 *pV);
 float segment2_Length(const segment2 *s);
+#ifdef GLTRON_AMIGA
+int segment2_RayMisses(const segment2 *ray, const segment2 *wall,
+											 float tmax, float margin);
+#endif
 #endif

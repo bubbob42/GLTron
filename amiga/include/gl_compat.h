@@ -39,14 +39,24 @@ int Amiga_GLDynamicArrays(void);    /* the library names GL_RGL_dynamic_arrays *
 
 /* measuring aid: the variable GLTronTune, letters read once --
  *   T  trails without glLockArraysEXT
- *   L  explosions from the low-detail cycle model (a LOOK change)
  *   M  models without glLockArraysEXT and the static hints
  *   X  GLTron's original explosion code (a matrix push/pop per triangle)
  *   D  glDisable(GL_DITHER) at every new context (round, not dither)
  *   Y  trails without RadeonGL's dynamic arrays hint
+ *   H  shadows from the full model arrays (drawModel), not the shadows'
+ *      positions-only copy (drawModelShadow, model.c)
+ *   V  sound: the mixer mixes every voice, then sends silence (what
+ *      mixing costs, nothing heard; audio_amiga.c)
+ *   A  the AI's ray tests against every trail segment (no
+ *      segment2_RayMisses skip; computer_utilities.c)
+ *   W  sound: Paula <-> AHI switched at frame 100, as from Audio > Sound
+ *      Output (tests the live restart; audio_amiga.c)
+ *   R  no trails drawn, Z no explosion fragments drawn, S no cycle shadows
+ *      drawn (measuring the cost of each; a LOOK change, never for play)
  * (MEASURED 2026-11-11, A4000D, RadeonGL 0.11, 2 rounds: locked trails
  * 2% faster; explosion fragments as locked arrays 8% SLOWER -- removed;
- * low-detail fragments 25% faster.)
+ * low-detail fragments 25% faster. 2026-11-12: fragments as locked arrays
+ * under GL_RGL_DYNAMIC_ARRAYS_HINT 11% SLOWER too -- immediate mode stays.)
  * Amiga_Tune('T') is 1 when the letter is set. */
 int Amiga_Tune(int letter);
 

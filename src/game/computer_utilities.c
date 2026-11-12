@@ -2,6 +2,9 @@
 #include "game/ai.h"
 #include <math.h>
 #include <float.h>
+#ifdef GLTRON_AMIGA
+int Amiga_Tune(int letter);       /* amiga/include/gl_compat.h */
+#endif
 
 #ifndef FLT_MAX
 #define FLT_MAX 10000.0f
@@ -49,6 +52,20 @@ void ai_getDistances(int player, AI_Distances *distances) {
 	float *right = &distances->right;
 	float *left = &distances->left;
 	float *backleft = &distances->backleft;
+#ifdef GLTRON_AMIGA
+	/* segment2_RayMisses: a trail segment a ray cannot report is skipped
+	   (the same distances: test/host/ai_prefilter.c); its margin stays far
+	   above segment2_Intersect's rounding, which grows with the square of
+	   the coordinates */
+	float R = game2->rules.grid_size + 1.0f;
+	float margin = R * R / 16384.0f;
+	if(Amiga_Tune('A'))               /* measuring: every segment tested */
+		margin = FLT_MAX;
+#define AI_MAY_HIT(ray, best) \
+	!segment2_RayMisses(segments + (ray), wall, *(best), margin) &&
+#else
+#define AI_MAY_HIT(ray, best)
+#endif
 
 	getPositionFromIndex(vPos.v + 0, vPos.v + 1, player);
 
@@ -81,16 +98,20 @@ void ai_getDistances(int player, AI_Distances *distances) {
 			float t1, t2;
 			if(i == player && j == game->player[i].data->trailOffset)
 				break;
-			if(segment2_Intersect(&v, &t1, &t2, segments + eFront, wall) &&
+			if(AI_MAY_HIT(eFront, front)
+				 segment2_Intersect(&v, &t1, &t2, segments + eFront, wall) &&
 				 t1 > 0 && t1 < *front && t2 >= 0 && t2 <= 1)
 				*front = t1;
-			if(segment2_Intersect(&v, &t1, &t2, segments + eLeft, wall) &&
+			if(AI_MAY_HIT(eLeft, left)
+				 segment2_Intersect(&v, &t1, &t2, segments + eLeft, wall) &&
 				 t1 > 0 && t1 < *left && t2 >= 0 && t2 <= 1)
 				*left = t1;
-			if(segment2_Intersect(&v, &t1, &t2, segments + eRight, wall) &&
+			if(AI_MAY_HIT(eRight, right)
+				 segment2_Intersect(&v, &t1, &t2, segments + eRight, wall) &&
 				 t1 > 0 && t1 < *right && t2 >= 0 && t2 <= 1)
 				*right = t1;
-			if(segment2_Intersect(&v, &t1, &t2, segments + eBackleft, wall) &&
+			if(AI_MAY_HIT(eBackleft, backleft)
+				 segment2_Intersect(&v, &t1, &t2, segments + eBackleft, wall) &&
 				 t1 > 0 && t1 < *backleft && t2 >= 0 && t2 <= 1)
 				*backleft = t1;
 			wall++;

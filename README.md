@@ -10,14 +10,15 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.1, first version. See "State" below.
+Status: 0.2. See "State" below.
 
 ## Requirements
 
 - AmigaOS 3.x, a 68020 or better **with an FPU** (the build is 68060 code;
   it also runs on Emu68, which reports a 68040)
 - `minigl.library` 29.1 (dispatch ABI 5): RadeonGL 0.11 or PiStorm3D
-- AHI for sound (unit 0); without it the game runs silent
+- Sound: the Amiga's own Paula chip (the default), or AHI (unit 0) for a
+  sound card; without either the game runs silent
 - lowlevel.library (optional) for a joystick or CD32 pad in the joystick
   port
 
@@ -30,6 +31,8 @@ Everything sits beside the program: `GLTron`, `data/`, `art/`, `scripts/`,
     GLTron -i         in a window on the Workbench
     GLTron -1 / -3    320 x 240 / 640 x 480 (-2, -4 to -7: the other sizes)
     GLTron -s         no sound
+    GLTron -P / -A    sound through Paula / AHI for this run (Audio >
+                      Sound Output keeps the saved choice)
     GLTron -T         the timedemo once, its frame rate, then quit
 
 Ctrl-C or the window's close gadget end it cleanly (the settings are
@@ -56,7 +59,8 @@ compiles as it is, through shim headers named `SDL.h` and `SDL_opengl.h`
 | `amiga/main_amiga.c` | | FPU check, a 512 KB stack of its own, one way out (`exit` closes GL first), Ctrl-C handling, numbers in the C locale |
 | `amiga/system_amiga.c` | `nebu/base/system.c`, `nebu/input/input_system.c` | main loop, millisecond clock, keyboard (the user's keymap), mouse |
 | `amiga/video_amiga.c` | `nebu/video/video_system.c` | the MiniGL context on a screen or in a window, screenshots as BMP |
-| `amiga/audio_amiga.c` | `nebu/audio/*.cpp`, `src/audio/sound_glue.cpp` | AHI: engines and the recognizer in 3D, crashes |
+| `amiga/audio_amiga.c` | `nebu/audio/*.cpp`, `src/audio/sound_glue.cpp` | the mixer: engines and the recognizer in 3D, crashes; out through Paula or AHI |
+| `amiga/snd_paula.c`, `amiga/snd_int68k_gas.s` | | sound straight to Paula: Frank Wille's driver from the Amiga port of Quake |
 | `amiga/joy_amiga.c` | SDL joystick | lowlevel.library, joystick port only |
 | `amiga/directory_amiga.c` | `nebu/filesystem/directory.c`, `findpath.c` | drawer lists, `MakeDir` |
 | `amiga/stb_image_impl.c` | libpng, zlib | PNG textures (stb_image, public domain) |
@@ -74,17 +78,34 @@ runs the timedemo in FS-UAE against RadeonGL 0.11 and its null card (every
 command the GPU would read is checked), at 640 x 480 and 320 x 240. It
 boots a copy of RadeonGL's autotest disk (`fsuae/local/`, not in git).
 
+    gmake autotest T=TimedemoPixAB7
+    tools/pixab.sh build/frames/ab 140 170 200 250 300 340 370
+
+dumps seven frames of the timedemo from `GLTronOld` and from `GLTron`
+(`TimedemoPixAB7N`: from `GLTronNew`, a build under test) and compares the
+pictures, rendered by RadeonGL's `r200view`.
+
+    cc -std=gnu99 -O0 -ffp-contract=off -DGLTRON_AMIGA -Inebu/include \
+       test/host/ai_prefilter.c nebu/base/vector.c -lm -o build/ai_prefilter
+    build/ai_prefilter 30000000 1
+
+checks the AI's segment skip on the host against GLTron's own
+intersection code.
+
 `tools/hw/gltron_run.py <tag> [args]` runs it on a real Amiga through
 AmiAgent (files in `Work:GLTron` only).
 
-## State (0.1, 11 November 2026)
+## State (0.2, 12 November 2026)
 
-Timedemo (`GLTron -T`), 640 x 480, default detail:
+Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
-| Machine | minigl.library | fps |
-|---|---|---:|
-| A4000D, 68060/50, Radeon 9200 behind a Mediator | RadeonGL 0.11 | 10.8 |
-| A1200 PiStorm CM4 (Emu68) | PiStorm3D 30.0 | 61.9 |
+| Machine | minigl.library | 0.1 | 0.2 |
+|---|---|---:|---:|
+| A4000D, 68060/50, Radeon 9200 behind a Mediator | RadeonGL 0.11 | 10.8 fps | 20.5 fps |
+| A1200 PiStorm CM4 (Emu68) | PiStorm3D 30.0 | 61.9 fps | 109.5 fps |
+
+With sound through Paula the A4000D plays it at 20.0 fps. The RadeonGL
+build after 0.11 (its unlit static draws cached) reaches 24.0 fps.
 
 On the A4000D the first build ran at 1.7 fps. The port draws the same
 picture with less work: explosion fragments in one batch per material (not
@@ -95,6 +116,47 @@ extensions), Lua's garbage collected every 16th frame, AHI not opened while
 sound is off. *Detail Options > Cycle Detail* "low" or "ugly" makes it
 faster still (simpler cycle and explosion models).
 
+New in 0.2:
+
+- **Detail Options > Explosion Detail** (full / medium / low): the
+  explosion's fragments from a simpler cycle model. "full" (the default)
+  looks as before. Measured on the A4000D before the culling below: full
+  11.2 fps, medium 15.2, low 18.9.
+- The same picture with less work: a trail's geometry is built once a frame
+  (the shadow pass reuses it), its buffers are allocated once, the sound
+  mixer skips silent voices. Pixel-identical to 0.1 (FS-UAE null card).
+- Explosion fragments wholly outside the view are no longer sent. The
+  fragments fly up to 30 units out, and in the timedemo 70% of them never
+  reach the screen. A triangle beyond one edge of the view gives no pixel,
+  so the picture is the same. In the timedemo the commands sent to the
+  card fall by 59%; the PiStorm gets 101 to 109 fps.
+- The shadows come from a copy of each model with every position once.
+  The models hold a position once for every normal it meets: the high
+  cycle's 686 positions are 3,451 vertices, and a shadow needs no normals.
+  RadeonGL 0.11 now sends 65% fewer vertex bytes. The PiStorm gets 96 to
+  101 fps. Pixel-identical (FS-UAE null card frames 60, 150, 250 and 330;
+  PiStorm frame 200).
+- The computer players look along four rays against every trail segment,
+  twice a frame. Segments far to one side of a ray, behind it, or beyond
+  the nearest wall found so far are now skipped. GLTron's intersection
+  maths is single precision and can be off by a few units, so a segment
+  is skipped only when it lies more than 31 units clear (in the default
+  arena). A host test runs the game's own code on 90 million random and
+  worst-case segments: no skip ever changed a result. The timedemo plays
+  exactly as before (FS-UAE null card, seven frames compared; PiStorm
+  frame 200). PiStorm: 109 to 110 fps (1%, near the noise there).
+- **Audio > Sound Output** (Paula / AHI), Paula by default: the mix goes
+  straight to the Amiga's own sound chip through Frank Wille's Paula
+  driver from the Amiga port of Quake, 8-bit stereo at 22 kHz. On the
+  A4000D, sound costs 2.4% of the timedemo through Paula and 4.2% through
+  AHI (its Paula driver). Switched live in the menu; Paula's channels
+  taken by another program: AHI instead.
+- Upstream bugs fixed: the AI's turn timer started from uninitialised
+  memory, so the first round could play differently from run to run; the
+  model loader kept about 11 MB of lookup tables it no longer needed.
+- PiStorm3D: models and trails in immediate mode (its normal arrays light
+  everything with the first normal): 88 fps, smooth-lit models.
+
 Known:
 
 - **Music** (the `.it` module) is not played yet; sound effects go through
@@ -102,14 +164,21 @@ Known:
 - RadeonGL 0.11 draws the Recognizer's outline (`glPolygonMode(GL_LINE)`)
   filled; the RadeonGL build after 0.11 draws it right.
 - PiStorm3D 30.0 refuses `GL_NORMALIZE` and `GL_LINE_SMOOTH` (GLTron skips
-  them there) and lights the back faces of arrays like front faces
-  (`test/amiga/litcolor.c`).
+  them there), ignores two-sided lighting and outlines quads with their
+  diagonals.
 
 Test aids: `GLTronShot=N` writes frame N as a BMP, `GLTronProfile=<file>`
 samples the timedemo for RadeonGL's profiler (`tools/prof_report.py`),
 `GLTronTune=<letters>` switches single changes off for A/B runs
 (`amiga/include/gl_compat.h`), `gmake glcheck` builds `GLTronCheck`, which
 names every GL call a library refuses.
+
+## Credits
+
+- Andreas Umbach and contributors: GLTron.
+- **Frank Wille**: the Paula sound driver (`amiga/snd_paula.c`, adapted)
+  and its audio interrupt (`amiga/snd_int68k_gas.s`, unchanged), from his
+  Amiga port of Quake; the interrupt with changes by Matt Hey.
 
 ## Licence
 

@@ -18,6 +18,17 @@ void storeVertex(TrailMesh *pMesh, int offset,
 								 segment2 *s, float t, float fFloor, float fTop,
 								 float fSegLength, float fTotalLength);
 void storeIndices(TrailMesh *pMesh, int indexOffset, int vertexOffset);
+#ifdef GLTRON_AMIGA
+/* GLTron for AmigaOS: the trail's working buffers (1,000 entries each),
+   allocated once instead of five malloc/free pairs per trail and frame;
+   0 = no memory */
+int trailMeshScratch(TrailMesh *pMesh);
+/* one player's trail + bow geometry, built once a frame and reused by the
+   second pass (the floor shadow and the trail use the same mesh; the frame
+   stamp is amiga_trail_frame, counted by drawGame); 0 = no memory */
+extern unsigned long amiga_trail_frame;
+int trailMeshCached(Player *pPlayer, PlayerVisual *pV, TrailMesh *pMesh);
+#endif
 void trailGeometry(Player *pPlayer, PlayerVisual *pV,
 									 TrailMesh *pMesh,
 								 int *pVertexOffset, int *pIndexOffset);

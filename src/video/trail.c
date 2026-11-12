@@ -190,6 +190,14 @@ void drawTrailShadow(Player* p, PlayerVisual *pV) {
 		int iOffset = 0;
 
 		TrailMesh mesh;
+#ifdef GLTRON_AMIGA
+		(void) vOffset;
+		(void) iOffset;
+		if(trailMeshCached(p, pV, &mesh)) {
+		trailStatesShadowed();
+		trailRender(&mesh);
+		}
+#else
 		mesh.pVertices = (vec3*) malloc(1000 * sizeof(vec3));
 		mesh.pNormals = (vec3*) malloc(1000 * sizeof(vec3));
 		mesh.pColors = (unsigned char*) malloc(1000 * 4 * sizeof(float));
@@ -208,6 +216,7 @@ void drawTrailShadow(Player* p, PlayerVisual *pV) {
 		free(mesh.pColors);
 		free(mesh.pTexCoords);
 		free(mesh.pIndices);
+#endif
 	}
 
   /* restore */

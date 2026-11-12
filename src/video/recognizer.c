@@ -66,7 +66,11 @@ void drawRecognizerShadow(void) {
 
   /* render */
 
+#ifdef GLTRON_AMIGA
+  drawModelShadow(recognizer, TRI_MESH);  /* positions once each (model.c) */
+#else
   drawModel(recognizer, TRI_MESH);
+#endif
 
   /* restore */
 

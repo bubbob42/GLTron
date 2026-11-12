@@ -1,0 +1,18 @@
+.KEY tag/A,tune/A,args/F
+.BRA {
+.KET }
+; RunTimedemoSnd -- RunTimedemo WITH sound, 320 x 240, no frame dump:
+; GLTronTune={tune} ("-" for none), GLTron's text to DEV:Test/td-{tag}.log.
+FailAt 1000
+CD DEV:GLTron
+SetEnv RadeonGLLog DEV:Test/td-{tag}-lib.log
+If NOT "{tune}" EQ "-"
+  SetEnv GLTronTune {tune}
+EndIf
+Assign LIBS: DEV:Libs/RadeonGL ADD
+DEV:GLTron/GLTron -T -1 {args} >DEV:Test/td-{tag}.log
+Echo "GLTron rc=$RC" >>DEV:Test/td-{tag}.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv GLTronTune
+Echo >DEV:Test/td-{tag}.done done

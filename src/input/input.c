@@ -120,6 +120,10 @@ void keyGame(int state, int k, int x, int y)
 	}
 }
 
+#ifdef GLTRON_AMIGA
+void Amiga_SoundOutput(int paula);
+#endif
+
 void parse_args(int argc, const char *argv[]) {
   int i;
   while(argc--) {
@@ -140,6 +144,10 @@ void parse_args(int argc, const char *argv[]) {
 				/* GLTron for AmigaOS: run the timedemo once, print its fps,
 				   quit (scripts/main.lua) -- for unattended tests */
 				case 'T': scripting_Run("timedemo_only = 1"); break;
+				/* Paula or AHI for this run (Audio > Sound Output keeps the
+				   saved choice; amiga/audio_amiga.c) */
+				case 'P': Amiga_SoundOutput(1); break;
+				case 'A': Amiga_SoundOutput(0); break;
 #endif
 				case '1': /* default is 4 */
 					setSettingi("width", 320);
