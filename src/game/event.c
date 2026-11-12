@@ -64,6 +64,26 @@ int crashTestPlayers(int i, const segment2 *movement) {
 	int crash = 0;
 	Data *data = game->player[i].data;
 	segment2 *current = data->trails + data->trailOffset;
+#ifdef GLTRON_AMIGA
+	/* GLTron for AmigaOS: a wall the test below cannot report is skipped
+	   (segment2_MoveMisses, nebu/base/vector.c: its box lies more than the
+	   margin beyond the movement's; the same crashes, test/host/
+	   crash_prefilter.c). Every player's movement against every trail
+	   segment, every physics step: most of segment2_Intersect's calls in a
+	   long round (MEASURED 2026-11-12, A4000D play profile). */
+	float box[4];
+	int prefilter = 0;
+	{
+		float L = fabsf(movement->vDirection.v[0]);
+		float R = game2->rules.grid_size + 1.0f;
+		if(fabsf(movement->vDirection.v[1]) > L)
+			L = fabsf(movement->vDirection.v[1]);
+		if(L > 0.001f && !Amiga_Tune('C')) {
+			segment2_MoveBox(box, movement, R * R / 262144.0f * (1.0f / L + 1.0f) + 1.0f);
+			prefilter = 1;
+		}
+	}
+#endif
 	// debug: only test player0 against himself
 	// j = 0; 
 	// if(i == 0) { 
@@ -82,7 +102,11 @@ int crashTestPlayers(int i, const segment2 *movement) {
 				break;
 
 			wall = game->player[j].data->trails + k;
-						
+#ifdef GLTRON_AMIGA
+			if(prefilter && segment2_MoveMisses(box, wall))
+				continue;
+#endif
+
 			if(segment2_Intersect(&v, &t1, &t2, movement, wall)) {
 #if 0
 				printf("(%.2f, %.2f), (%.2f, %.2f), %.2f, %.2f\n",

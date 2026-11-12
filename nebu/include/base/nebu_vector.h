@@ -55,5 +55,7 @@ int segment2_RayMisses(const segment2 *ray, const segment2 *wall,
 											 float tmax, float margin);
 int segment2_RaysMayHit(const segment2 *rays, int n, const segment2 *wall,
 												float *const *tmax, float margin);
+void segment2_MoveBox(float *box, const segment2 *movement, float margin);
+int segment2_MoveMisses(const float *box, const segment2 *wall);
 #endif
 #endif

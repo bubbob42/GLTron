@@ -5,7 +5,15 @@
    positions only after trailStatesShadowed (the shadow's own colour) --
    the immediate-mode path below follows it */
 static int trail_full_states = 1;
-#define TRAIL_KEPT_MIN 64
+#define TRAIL_KEPT_MIN 16
+/* the shadow pass's kept part in RadeonGL 0.11's textured static layout
+   (the cycle shadows' way, model.c drawModelShadow): per vertex a black
+   opaque colour (A R G B bytes FF 00 00 00) and texture coordinates 0 0,
+   with the 1 x 1 black opaque texture -- black, alpha 1, in any texture
+   mode, as drawTrailShadow's glColor3f(0, 0, 0) without blending */
+static GLubyte trail_black[4 * TRAIL_MESH_VERTICES];
+static GLfloat trail_st0[2 * TRAIL_MESH_VERTICES];   /* zero */
+static int trail_black_ready = 0;
 #endif
 								 
 void trailStatesNormal(Player *pPlayer, int texture) {
@@ -119,13 +127,45 @@ void trailRender(TrailMesh *pMesh) {
 		   since (trailMeshCached), drawn first under the static hint and
 		   their tag: RadeonGL keeps them on the card and sends only the
 		   live end every frame. The same triangles in the same order as
-		   one draw. Only the trail itself: the shadow draws positions
-		   alone, a layout RadeonGL 0.11 does not keep. Only a long kept
-		   part (TRAIL_KEPT_MIN vertices, 16 segments): a short one costs
-		   about what the second draw costs (the timedemo's trails keep ~20
-		   vertices; a round of a few minutes keeps hundreds). */
-		if(trail_full_states && pMesh->bKeptStatic && pMesh->nKept >= TRAIL_KEPT_MIN &&
-		   pMesh->iKept < pMesh->iUsed && Amiga_GLArraysTag() && !Amiga_Tune('T')) {
+		   one draw. From TRAIL_KEPT_MIN vertices (4 segments) on: below it
+		   the second draw costs about what it saves. MEASURED 2026-11-12,
+		   A4000D play benchmark, with the shadow's kept part on the card
+		   too: from 16 vertices 1.2% faster than from 64 (the timedemo's
+		   trails keep ~20 vertices, the play benchmark's ~70 on average,
+		   up to 180). The shadow draws positions alone, a
+		   layout RadeonGL 0.11 does not keep: its kept part goes in the
+		   black textured layout (trail_black), the live end as before in
+		   the shadow's own colour -- only without a stencil buffer (then
+		   the shadow is opaque black), and not with GLTronTune=U. */
+		int kept = pMesh->bKeptStatic &&
+		           pMesh->nKept >= (Amiga_Tune('G') ? 64U : TRAIL_KEPT_MIN) &&
+		           pMesh->iKept < pMesh->iUsed && Amiga_GLArraysTag() && !Amiga_Tune('T');
+		GLint prev_tex = 0;
+
+		if(kept && !trail_full_states) {
+			kept = 0;
+			if(!gSettingsCache.use_stencil && !Amiga_Tune('U') && !glIsEnabled(GL_TEXTURE_2D)) {
+				glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev_tex);
+				if(Amiga_BlackTexture() != 0) {     /* binds it */
+					if(!trail_black_ready) {
+						for(k = 0; k < TRAIL_MESH_VERTICES; k++) {
+							trail_black[4 * k + 0] = 0xff;  /* A */
+							trail_black[4 * k + 1] = 0;     /* R */
+							trail_black[4 * k + 2] = 0;     /* G */
+							trail_black[4 * k + 3] = 0;     /* B */
+						}
+						trail_black_ready = 1;
+					}
+					glEnable(GL_TEXTURE_2D);
+					glEnableClientState(GL_COLOR_ARRAY);
+					glColorPointer(4, MGL_UBYTE_ARGB, 0, trail_black);
+					glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+					glTexCoordPointer(2, GL_FLOAT, 0, trail_st0);
+					kept = 2;
+				}
+			}
+		}
+		if(kept) {
 			glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_NICEST);
 			glHint(GL_RGL_ARRAYS_TAG_HINT, (GLenum) pMesh->ulTag);
 			glLockArraysEXT(0, pMesh->nKept);
@@ -134,6 +174,15 @@ void trailRender(TrailMesh *pMesh) {
 			/* the models' key has tag 0 */
 			glHint(GL_RGL_ARRAYS_TAG_HINT, 0);
 			glHint(GL_RGL_STATIC_ARRAYS_HINT, GL_DONT_CARE);
+			if(kept == 2) {
+				/* back to the shadow's states; the colour array left the
+				   current colour undefined: the shadow's black again */
+				glDisableClientState(GL_COLOR_ARRAY);
+				glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+				glDisable(GL_TEXTURE_2D);
+				glBindTexture(GL_TEXTURE_2D, (GLuint) prev_tex);
+				glColor4f(0, 0, 0, 1);
+			}
 			first = pMesh->nKept;
 			i0 = pMesh->iKept;
 		}

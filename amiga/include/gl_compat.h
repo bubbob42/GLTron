@@ -61,9 +61,14 @@ int Amiga_GLArraysTag(void);        /* ... static arrays and GL_RGL_arrays_tag *
  *   W  sound: Paula <-> AHI switched at frame 100, as from Audio > Sound
  *      Output (tests the live restart; audio_amiga.c)
  *   U  shadows untextured (not the black-texture layout RadeonGL 0.11
- *      keeps on the card; model.c drawModelShadow)
+ *      keeps on the card; model.c drawModelShadow, and the trail shadows'
+ *      kept part, trail_render.c)
  *   K  trails drawn whole under the dynamic hint (not their kept part
  *      under the static hint and its tag; trail_geometry.c, trail_render.c)
+ *   C  the crash test against every trail segment (no segment2_MoveMisses
+ *      skip; event.c crashTestPlayers)
+ *   G  a trail's kept part kept on the card only from 64 vertices on (as
+ *      0.3), not 16 (TRAIL_KEPT_MIN, trail_render.c)
  *   R  no trails drawn, Z no explosion fragments drawn, S no cycle shadows
  *      drawn (measuring the cost of each; a LOOK change, never for play)
  * (MEASURED 2026-11-11, A4000D, RadeonGL 0.11, 2 rounds: locked trails
@@ -73,7 +78,11 @@ int Amiga_GLArraysTag(void);        /* ... static arrays and GL_RGL_arrays_tag *
  * 2026-11-12 evening: a material's visible fragments through one UNLOCKED
  * glDrawArrays, which 0.11 draws as immediate mode inside the library,
  * pixel-identical, 7% SLOWER as well (17.59/17.70 s against 16.51/16.36
- * with the same binary) -- removed.)
+ * with the same binary) -- removed.
+ * 2026-11-12 late, play benchmark: the AI's trail segments in boxes of 8
+ * (a box no ray can reach passed over whole: 28% fewer segment tests,
+ * same distances) measured NO gain on the 68060 (67.22/67.05 s against
+ * 67.32/67.24 without) -- removed; the crash test's prefilter (C) -3.8%.)
  * Amiga_Tune('T') is 1 when the letter is set. */
 int Amiga_Tune(int letter);
 

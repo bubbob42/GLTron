@@ -10,7 +10,7 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.3. See "State" below.
+Status: 0.4. See "State" below.
 
 ## Requirements
 
@@ -34,6 +34,8 @@ Everything sits beside the program: `GLTron`, `data/`, `art/`, `scripts/`,
     GLTron -P / -A    sound through Paula / AHI for this run (Audio >
                       Sound Output keeps the saved choice)
     GLTron -T         the timedemo once, its frame rate, then quit
+    GLTron -T -B      the play benchmark once instead: a round under the
+                      game's own rules, every cycle driven by the computer
 
 Ctrl-C or the window's close gadget end it cleanly (the settings are
 saved).
@@ -96,11 +98,15 @@ intersection against a verbatim copy of the original, bit for bit.
 each frame beside the kept one and compares them byte for byte
 (`GLTronTune=J`). `gmake expdump` and `T=TimedemoExpDump` dump the
 explosion's view tests for `test/host/exp_cull.c`.
+`T=TimedemoPlay` runs the play benchmark on the null card (with the trail
+check), `T=TimedemoPlayPixAB` compares five of its frames between
+`GLTronRef` and `GLTronNew`. `test/host/crash_prefilter.c` checks the
+crash test's prefilter against GLTron's own intersection code.
 
 `tools/hw/gltron_run.py <tag> [args]` runs it on a real Amiga through
 AmiAgent (files in `Work:GLTron` only).
 
-## State (0.3, 12 November 2026)
+## State (0.4, 12 November 2026)
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
@@ -114,7 +120,14 @@ Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 With sound through Paula, 0.2 played it at 20.0 fps on the A4000D (sound
 costs about 2.4% there). RadeonGL's 0.12 release candidate (the
 Recognizer's outline drawn as lines, more draws kept on the card) runs
-0.3 at 24.9 fps.
+0.3 at 24.9 fps. 0.4 has not been timed in the timedemo; it sends 12%
+fewer bytes to the card there.
+
+Play benchmark (`GLTron -T -B`): the game's own rules (arena 720, speed
+8.5, the camera behind the cycle), all four cycles driven by the
+computer from a fixed seed, 40 ms of game time a frame; the round lasts
+1,857 frames. A4000D, RadeonGL 0.11, sound off: 0.3 26.4 fps, 0.4 27.6
+fps (-4.4%; 70.39 s against 67.28 s, alternating runs).
 
 On the A4000D the first build ran at 1.7 fps. The port draws the same
 picture with less work: explosion fragments in one batch per material (not
@@ -124,6 +137,26 @@ and the trails streamed (RadeonGL's static and dynamic arrays
 extensions), Lua's garbage collected every 16th frame, AHI not opened while
 sound is off. *Detail Options > Cycle Detail* "low" or "ugly" makes it
 faster still (simpler cycle and explosion models).
+
+New in 0.4 (the same game and picture: the play benchmark's checksum of
+every trail and FS-UAE null card frames compared, timedemo and play
+benchmark, the command checker clean):
+
+- **The play benchmark** (`-T -B`). It found what the timedemo hid: in a
+  round of real length the computer players' look-ahead and the crash
+  test take 16% of the A4000D's frame (3.7% in the timedemo).
+- The crash test (every cycle's move against every trail segment, every
+  physics step) skips walls that lie clear of the move: more than a margin
+  beyond its box, the margin some 20 times the worst rounding of GLTron's
+  intersection maths; walls under one unit long are always tested. A host
+  test runs the game's own code on 190 million random and worst-case
+  walls: no skip ever changed a result. A4000D play: -3.8%.
+- A trail's finished part stays on the card from 16 vertices on (was 64),
+  and the trail's shadow keeps its finished part there too, as the cycle
+  shadows do since 0.3. A4000D play: -1.9%; bytes sent to the card in the
+  round -35%, in the timedemo -12%.
+- Measured and left out: the computer players' trail segments in boxes
+  of eight (28% fewer tests, no gain on the 68060).
 
 New in 0.3 (the same picture again: FS-UAE null card frames compared
 with 0.1, byte for byte, the command checker clean):

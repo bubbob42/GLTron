@@ -1,0 +1,27 @@
+; TimedemoPlay -- the play benchmark (-B: a round under the game's own
+; rules, every player the AI) on RadeonGL 0.11's null card: the library's
+; statistics for real play, frame 600 dumped for r200view; then once more
+; with GLTronTune=J (every trail rebuilt from scratch beside the kept one
+; and compared byte for byte -- the round's trails grow long enough for the
+; kept part's static draw, which the timedemo's never reach).
+; LIMIT 2400
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/td-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Echo "=== play ===" >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunTimedemo play 600 -B
+Execute DEV:Test/WaitDone DEV:Test/td-play.done
+Type DEV:Test/td-play.log >>DEV:Test/auto.log
+Type DEV:Test/td-play-lib.log >>DEV:Test/auto.log
+Echo "=== play, trail check (GLTronTune=J) ===" >>DEV:Test/auto.log
+SetEnv GLTronTune J
+Run >NIL: Execute DEV:Test/RunTimedemo playJ 600 -B
+Execute DEV:Test/WaitDone DEV:Test/td-playJ.done
+UnSetEnv GLTronTune
+Type DEV:Test/td-playJ.log >>DEV:Test/auto.log
+Type DEV:Test/td-playJ-lib.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

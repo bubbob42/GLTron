@@ -73,6 +73,9 @@ extern Mesh* readMeshFromFile(const char* filename, MeshType type);
 extern void drawModel(Mesh* pMesh, MeshType type);
 #ifdef GLTRON_AMIGA
 extern void drawModelShadow(Mesh* pMesh, MeshType type);
+/* the current context's 1 x 1 black opaque texture, bound; 0: none (the
+   shadows then draw untextured; model.c) */
+extern GLuint Amiga_BlackTexture(void);
 extern void Amiga_ExplosionStats(unsigned long *faces, unsigned long *culled);
 #endif
 extern void drawModelExplosion(Mesh *pMesh, float fRadius);

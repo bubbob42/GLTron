@@ -419,4 +419,47 @@ int segment2_RaysMayHit(const segment2 *rays, int n, const segment2 *wall,
 	}
 	return may;
 }
+
+/* segment2_MoveBox / segment2_MoveMisses: the crash test's prefilter
+   (event.c crashTestPlayers: segment2_Intersect(movement, wall) and
+   0 <= t1 <= 1, 0 <= t2 <= 1 is a crash). A wall whose two ends both lie
+   more than margin beyond one side of the movement's box cannot be
+   reported. The parallel branch reports only walls that touch the movement
+   (within findT's 0.001); the other branch computes the meeting point from
+   products of coordinates: for GLTron's axis-aligned movements and walls
+   it is off by about 3 * 2^-24 * R^2 * (1 / L + 1 / W) (R the largest
+   coordinate, L the movement's length, W the wall's: the a2 / a1 and
+   b2 / b0 of the two lines). Walls shorter than 1 unit along their axis
+   (a crash cuts its segment anywhere) are never skipped, so W >= 1, and
+   the caller passes R^2 / 2^18 * (1 / L + 1) + 1, some 20 times that
+   (test/host/crash_prefilter.c checks the claim on tilted, short,
+   zero-length and boundary walls). MoveBox: the movement's box grown by
+   margin into box[0..3] (x0 x1 y0 y1). MoveMisses: 1 when the wall's ends
+   both lie outside it on one side; its end is the same float sum
+   segment2_Intersect makes. */
+void segment2_MoveBox(float *box, const segment2 *movement, float margin) {
+	float x1 = movement->vStart.v[0], y1 = movement->vStart.v[1];
+	float x2 = x1 + movement->vDirection.v[0];
+	float y2 = y1 + movement->vDirection.v[1];
+
+	box[0] = (x1 < x2 ? x1 : x2) - margin;
+	box[1] = (x1 < x2 ? x2 : x1) + margin;
+	box[2] = (y1 < y2 ? y1 : y2) - margin;
+	box[3] = (y1 < y2 ? y2 : y1) + margin;
+}
+
+int segment2_MoveMisses(const float *box, const segment2 *wall) {
+	float x3 = wall->vStart.v[0], y3 = wall->vStart.v[1];
+	float x4 = x3 + wall->vDirection.v[0];
+	float y4 = y3 + wall->vDirection.v[1];
+
+	/* a wall under 1 unit along its axis: always tested */
+	if(fabsf(wall->vDirection.v[0]) < 1.0f && fabsf(wall->vDirection.v[1]) < 1.0f)
+		return 0;
+	if((x3 < box[0] && x4 < box[0]) || (x3 > box[1] && x4 > box[1]))
+		return 1;
+	if((y3 < box[2] && y4 < box[2]) || (y3 > box[3] && y4 > box[3]))
+		return 1;
+	return 0;
+}
 #endif

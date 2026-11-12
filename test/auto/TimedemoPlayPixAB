@@ -1,0 +1,40 @@
+; TimedemoPlayPixAB -- the play benchmark (-B) at five frames across its
+; round (long trails: their kept part is drawn under the static hint),
+; GLTronRef (a reference build that knows -B) against GLTronNew (the build
+; under test), dumped by RadeonGL's null card for r200view on the Mac
+; (tools/pixab.sh, tags old<N> / new<N>); checker on; the library's
+; statistics and the benchmark's checksum of every trail.
+; LIMIT 3000
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/td-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunTimedemoExe old600 600 GLTronRef -B
+Execute DEV:Test/WaitDone DEV:Test/td-old600.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new600 600 GLTronNew -B
+Execute DEV:Test/WaitDone DEV:Test/td-new600.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old900 900 GLTronRef -B
+Execute DEV:Test/WaitDone DEV:Test/td-old900.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new900 900 GLTronNew -B
+Execute DEV:Test/WaitDone DEV:Test/td-new900.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old1200 1200 GLTronRef -B
+Execute DEV:Test/WaitDone DEV:Test/td-old1200.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new1200 1200 GLTronNew -B
+Execute DEV:Test/WaitDone DEV:Test/td-new1200.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old1500 1500 GLTronRef -B
+Execute DEV:Test/WaitDone DEV:Test/td-old1500.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new1500 1500 GLTronNew -B
+Execute DEV:Test/WaitDone DEV:Test/td-new1500.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe old1800 1800 GLTronRef -B
+Execute DEV:Test/WaitDone DEV:Test/td-old1800.done
+Run >NIL: Execute DEV:Test/RunTimedemoExe new1800 1800 GLTronNew -B
+Execute DEV:Test/WaitDone DEV:Test/td-new1800.done
+Type DEV:Test/td-old600.log DEV:Test/td-new600.log >>DEV:Test/auto.log
+Search DEV:Test/td-#?.log "checksum" >>DEV:Test/auto.log
+Search DEV:Test/td-#?.log "[ai]" >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "stream bytes" >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "dwords:" >>DEV:Test/auto.log
+Search DEV:Test/td-#?-lib.log "checker errors" >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

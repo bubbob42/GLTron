@@ -540,7 +540,7 @@ static unsigned long shadow_tex_gen;
 /* the black texture of the current context (made once per context: its
    texture objects end with it); 0 = none (the caller then draws the old
    way). Binds it. */
-static GLuint shadowBlackTexture(void) {
+GLuint Amiga_BlackTexture(void) {
   static const GLubyte black[4] = { 0, 0, 0, 0xff };
   if(shadow_tex == 0 || shadow_tex_gen != amiga_gl_generation) {
     shadow_tex = 0;
@@ -600,7 +600,7 @@ void drawModelShadow(Mesh *pMesh, MeshType iType) {
       !glIsEnabled(GL_COLOR_MATERIAL);
     if(black) {
       glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev_tex);
-      if(shadowBlackTexture() != 0) {
+      if(Amiga_BlackTexture() != 0) {
         glEnable(GL_TEXTURE_2D);
         glEnableClientState(GL_COLOR_ARRAY);
         glColorPointer(4, MGL_UBYTE_ARGB, 0, pMesh->pShadowArgb);

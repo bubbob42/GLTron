@@ -3,12 +3,126 @@
 static int startTime = 0;
 static int frames = 0;
 
+#ifdef GLTRON_AMIGA
+/* GLTron for AmigaOS: the play benchmark (-B). A round under the game's own
+   rules -- arena, speed, camera, HUD as the settings have them -- with every
+   player driven by the AI from a fixed seed, in frames of 40 ms game time:
+   two physics steps of PHYSICS_RATE (20 ms), as Game_Idle runs them when
+   the game plays at 25 fps. No fast finish. Ends with the round or after
+   PLAYBENCH_FRAMES; prints the frame rate, how long the trails grew and a
+   checksum of every trail, so that an A/B shows the same game was played. */
+int amiga_playbench = 0;
+#define PLAYBENCH_FRAMES 2500
+#define PLAYBENCH_FRAME_MS 40
+
+static void idlePlaybench(void) {
+	int i, j;
+	List *p, *l;
+
+	Sound_idle();
+
+	game2->time.current += PLAYBENCH_FRAME_MS;
+	game2->time.dt = PLAYBENCH_FRAME_MS;
+	for(j = 0; j < PLAYBENCH_FRAME_MS / PHYSICS_RATE; j++) {
+		/* Game_Idle's step, fast finish left out */
+		for(i = 0; i < game->players; i++)
+			if(game->player[i].ai != NULL &&
+			   game->player[i].ai->active == AI_COMPUTER &&
+			   PLAYER_IS_ACTIVE(&game->player[i]))
+				doComputer(i, 0);
+
+		for(p = &(game2->events); p->next != NULL; p = p->next) {
+			if(processEvent((GameEvent*) p->data))
+				return;
+		}
+		p = game2->events.next;
+		while(p != NULL) {
+			l = p;
+			p = p->next;
+			free(l);
+		}
+		game2->events.next = NULL;
+
+		l = doMovement(1, PHYSICS_RATE);
+		if(l != NULL) {
+			for(p = l; p->next != NULL; p = p->next)
+				(void) processEvent((GameEvent*) p->data);
+		}
+		p = l;
+		while(p != NULL) {
+			l = p;
+			p = p->next;
+			free(l);
+		}
+	}
+
+	doCameraMovement();
+	doRecognizerMovement();
+	scripting_RunGC();
+	SystemPostRedisplay();
+	frames++;
+	game2->time.lastFrame += PLAYBENCH_FRAME_MS;
+	if(frames >= PLAYBENCH_FRAMES)
+		SystemExitLoop(RETURN_TIMEDEMO);
+}
+
+/* FNV-1a over a float's bits or an int */
+static unsigned long benchHash(unsigned long h, unsigned long v) {
+	int k;
+	for(k = 0; k < 4; k++) {
+		h ^= (v >> (8 * k)) & 0xff;
+		h *= 16777619UL;
+		h &= 0xffffffffUL;
+	}
+	return h;
+}
+
+static unsigned long floatBits(float f) {
+	unsigned long u = 0;
+	unsigned int w;
+	memcpy(&w, &f, sizeof(w));
+	u = w;
+	return u;
+}
+
+static void exitPlaybench(int dt) {
+	unsigned long h = 2166136261UL;
+	int i, k, most = 0;
+
+	displayMessage(TO_STDERR, "playbench: %d frames in %d ms, %.2f fps, %d s of game time\n",
+								 frames, dt, dt ? (float) frames / dt * 1000.0f : 0.0f,
+								 frames * PLAYBENCH_FRAME_MS / 1000);
+	for(i = 0; i < game->players; i++) {
+		Data *d = game->player[i].data;
+		h = benchHash(h, (unsigned long) d->trailOffset);
+		h = benchHash(h, floatBits(d->speed));
+		for(k = 0; k <= d->trailOffset && k < MAX_TRAIL; k++) {
+			h = benchHash(h, floatBits(d->trails[k].vStart.v[0]));
+			h = benchHash(h, floatBits(d->trails[k].vStart.v[1]));
+			h = benchHash(h, floatBits(d->trails[k].vDirection.v[0]));
+			h = benchHash(h, floatBits(d->trails[k].vDirection.v[1]));
+		}
+		if(d->trailOffset > most)
+			most = d->trailOffset;
+		displayMessage(TO_STDERR, "playbench: player %d %s, %d trail segments\n", i + 1,
+									 d->speed > 0 ? "alive" : "crashed", d->trailOffset + 1);
+	}
+	displayMessage(TO_STDERR, "playbench: checksum %08lx\n", h);
+}
+#endif
+
 void idleTimedemo(void) {
 	int t;
 	int i, j;
 
 	List *p, *l;
 
+#ifdef GLTRON_AMIGA
+	if(amiga_playbench) {
+		idlePlaybench();
+		return;
+	}
+#endif
 	Sound_idle();
 	
 	game2->time.current += 20;
@@ -86,15 +200,34 @@ void initTimedemo(void) {
 	int i = 0;
 
 	printf("-- initializing timedemo\n");
-	
+
 	frames = 0;
 	startTime = SystemGetElapsedTime();
-	
+
 	tsrand(12313);
 
 	resetRecognizer();
-	
+
 	updateSettingsCache();
+
+#ifdef GLTRON_AMIGA
+	if(amiga_playbench) {
+		/* the game's own rules and view: only the drivers change */
+		saveRules.speed = getSettingf("speed");
+		saveRules.eraseCrashed = getSettingi("erase_crashed");
+		saveRules.grid_size = getSettingi("grid_size");
+		game2->mode = GAME_SINGLE;
+		initData();
+		changeDisplay(-1);
+		for(i = 0; i < game->players; i++)
+			game->player[i].ai->active = AI_COMPUTER;
+		SystemHidePointer();
+		SystemWarpPointer(MOUSE_ORIG_X, MOUSE_ORIG_Y);
+		game2->time.offset = SystemGetElapsedTime() - game2->time.current;
+		Amiga_ProfStart();
+		return;
+	}
+#endif
 
 	// overwrite AI skills & rules in settingsCache
 	gSettingsCache.ai_level = 2;
@@ -134,6 +267,17 @@ void exitTimedemo(void) {
 	int dt = SystemGetElapsedTime() - startTime;
 #ifdef GLTRON_AMIGA
 	Amiga_ProfStop();
+	if(amiga_playbench) {
+		exitPlaybench(dt);
+		{
+			unsigned long faces, culled;
+			Amiga_ExplosionStats(&faces, &culled);
+			displayMessage(TO_STDERR, "playbench: %lu explosion fragments, %lu outside the view\n",
+										 faces, culled);
+		}
+		Amiga_TrailStats();
+		return;
+	}
 #endif
 	if(dt) {
 		displayMessage(TO_STDERR | TO_CONSOLE, 

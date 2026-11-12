@@ -54,4 +54,7 @@ void Amiga_InputShutdown(void);
 void Amiga_ProfStart(void);
 void Amiga_ProfStop(void);
 
+/* -B: the play benchmark instead of the timedemo (src/game/timedemo.c) */
+extern int amiga_playbench;
+
 #endif /* GLTRON_AMIGA_PORT_H */
