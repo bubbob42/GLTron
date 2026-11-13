@@ -53,11 +53,17 @@ void Amiga_InputShutdown(void);
  * reads the file (amiga/prof_amiga.c) */
 void Amiga_ProfStart(void);
 void Amiga_ProfStop(void);
+/* GLTronProfileMixer=1: the sound process instead (amiga/audio_amiga.c) */
+void Amiga_ProfMixerStart(void);
+void Amiga_ProfMixerStop(void);
 
 /* -B: the play benchmark instead of the timedemo (src/game/timedemo.c) */
 extern int amiga_playbench;
 /* -T (and -B): the time demo only -- display sync off for it
    (amiga/video_amiga.c) */
 extern int amiga_timedemo_only;
+/* test aid GLTronAt="N lua": the Lua line to run after the time demo's
+   frame N, else NULL (amiga/video_amiga.c) */
+const char *Amiga_FrameAction(int frame);
 
 #endif /* GLTRON_AMIGA_PORT_H */

@@ -14,6 +14,14 @@ through AmiAgent, with the minigl.library its LIBS: has.
   GSYNC=n    GLTronSync for the run: display sync 0 off, 1 vertical sync,
              2 three buffers panning, 3 three buffers ChangeScreenBuffer
              (-T runs with 0 otherwise; amiga/video_amiga.c)
+  GAT="N lua" GLTronAt for the run: the Lua line (a menu item's store, e.g.
+             Menu.ShadowStyle.store(1): a live screen restart) after frame N
+  GATCOUNT=k GLTronAtCount: how often (each restart starts the time demo again)
+  GENV="A=1;B=x" further variables for the run (e.g. RadeonGLCheck=1); each
+             one's value before the run is put back after it (deleted only if
+             it did not exist), then checked with GetEnv -- on 3.2 ENV: is a
+             link onto ENVARC:, so an UnSetEnv of a user's variable deletes
+             their saved setting (2026-11-13: it turned RadeonGL's checker on)
   GLIMIT=s   how long to wait for the end (default 600)
   GEXE=name  the program in Work:GLTron (default GLTron; GLTronCheck = gmake glcheck)
   GPROF=1    a PC profile of the timedemo (GLTronProfile) -> build/hw/<tag>.prof;
@@ -159,6 +167,16 @@ def main():
         lines.append('SetEnv GLTronTune %s' % os.environ['GTUNE'])
     if os.environ.get('GSYNC'):
         lines.append('SetEnv GLTronSync %s' % os.environ['GSYNC'])
+    genv = [(k.strip(), v.strip()) for k, v in
+            (e.split('=', 1) for e in os.environ.get('GENV', '').split(';') if '=' in e)]
+    genv_old = {}
+    for k, v in genv:
+        rc_old, old = a.exec_command('GetEnv %s' % k, timeout=20)
+        genv_old[k] = old.strip() if rc_old == 0 else None
+        lines.append('SetEnv %s %s' % (k, v))
+    if os.environ.get('GAT'):
+        lines.append('SetEnv GLTronAt "%s"' % os.environ['GAT'])
+        lines.append('SetEnv GLTronAtCount %s' % os.environ.get('GATCOUNT', '1'))
     prof = os.environ.get('GPROF')
     if prof:
         lines.append('SetEnv GLTronProfile %s/%s.prof' % (DEST, tag))
@@ -175,7 +193,14 @@ def main():
               'UnSetEnv GLTronProfile',
               'UnSetEnv GLTronProfileLongs',
               'UnSetEnv GLTronTune',
-              'UnSetEnv GLTronSync']
+              'UnSetEnv GLTronSync',
+              'UnSetEnv GLTronAt',
+              'UnSetEnv GLTronAtCount']
+    for k, v in genv:
+        if genv_old[k] is None:
+            lines.append('UnSetEnv %s' % k)
+        else:
+            lines.append('SetEnv %s "%s"' % (k, genv_old[k]))
     if libs_q is not None:
         lines += ['Assign LIBS: %s' % libs_q, 'Avail >NIL: FLUSH']
     if os.environ.get('GLOD') or os.environ.get('GEXP') or os.environ.get('GPREFS'):
@@ -198,6 +223,11 @@ def main():
         except Exception:
             time.sleep(3)
     print('done' if done else 'NOT DONE after %.0f s' % limit, '%.0f s' % (time.time() - t0))
+    for k, v in genv:
+        rc_now, now = a.exec_command('GetEnv %s' % k, timeout=20)
+        now = now.strip() if rc_now == 0 else None
+        print('variable %s: before %r, after %r%s' % (k, genv_old[k], now,
+              '' if now == genv_old[k] else '  ** NOT PUT BACK **'))
     if prof and done:
         try:
             data = fetch_big(a, '%s/%s.prof' % (DEST, tag))

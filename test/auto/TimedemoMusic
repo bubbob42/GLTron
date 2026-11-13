@@ -1,0 +1,48 @@
+; TimedemoMusic -- the music (libxmp-lite in the mixer, amiga/audio_amiga.c):
+; the time demo with effects and music through Paula, then through AHI (-A),
+; then music only (effects off in the prefs). Each run dumps its first 64
+; music buffers (GLTronMusicDump). MEASURED 2026-11-13 (libxmp-lite 4.7.4):
+; the 68k FPU's results are the same everywhere -- the A4000D's 68060 and
+; FS-UAE's 68040 wrote the same bytes -- so the dumps must match these
+; SHA-256 sums (shasum -a 256 dist/Test/mus-*.raw):
+;   mus-paula.raw, mus-only.raw (22168 Hz)
+;     ea33db3e6935c174642ef015477e3ae2a2ffe1643ad56368ff43199ba032f055
+;   mus-ahi.raw (22050 Hz)
+;     25fb5171bcc0e956ace8b19b23726ea22475f539f9e4ae19febb87e84e7473c9
+; The host's render (test/host/music_ref.c) agrees for the first ~90
+; samples, then drifts in phase (double against the 68k's extended
+; precision in libxmp's step maths): correlation 0.99 in the first half
+; second, then falling -- the same song, not the same bytes. Chip memory
+; before and after. FS-UAE's own volume is 0.
+; LIMIT 1500
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Delete >NIL: DEV:Test/mus-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Avail >NIL: FLUSH
+Echo "chip before:" >>DEV:Test/auto.log
+Avail CHIP >>DEV:Test/auto.log
+Run >NIL: Execute DEV:Test/RunTimedemoMus paula GLTronMusic
+Execute DEV:Test/WaitDone DEV:Test/mus-paula.done
+Run >NIL: Execute DEV:Test/RunTimedemoMus ahi GLTronMusic -A
+Execute DEV:Test/WaitDone DEV:Test/mus-ahi.done
+Echo "settings.version = 0.70" >DEV:GLTron/GLTron.prefs
+Echo "settings.playEffects = 0" >>DEV:GLTron/GLTron.prefs
+Echo "save_completed = 1" >>DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunTimedemoMus only GLTronMusic
+Execute DEV:Test/WaitDone DEV:Test/mus-only.done
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Avail >NIL: FLUSH
+Echo "chip after:" >>DEV:Test/auto.log
+Avail CHIP >>DEV:Test/auto.log
+Echo "=== paula ===" >>DEV:Test/auto.log
+Type DEV:Test/mus-paula.log >>DEV:Test/auto.log
+Echo "=== ahi ===" >>DEV:Test/auto.log
+Type DEV:Test/mus-ahi.log >>DEV:Test/auto.log
+Echo "=== music only ===" >>DEV:Test/auto.log
+Type DEV:Test/mus-only.log >>DEV:Test/auto.log
+List DEV:Test/mus-#?.raw >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

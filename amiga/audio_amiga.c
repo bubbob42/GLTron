@@ -34,8 +34,15 @@
  * only (16.16 positions, linear interpolation). No FPU in the mixer, and
  * nothing runs in an interrupt.
  *
- * Music (the .it module in music/) is not played yet: Audio_LoadMusic and
- * friends keep the settings and stay silent.
+ * Music: the song (music/, an Impulse Tracker module) is rendered by
+ * libxmp-lite (amiga/thirdparty/libxmp-lite, MIT) in the mixer process, a
+ * buffer at a time at the output's own rate, nearest-sample (no
+ * interpolation: the user's choice, 2026-11-13; Paula plays 8 bits anyway),
+ * and added to the effects scaled by the music volume. Audio > Music,
+ * Music Volume and Song work as upstream; the song loops. The game task
+ * loads a song into a context of its own and swaps it in under music_sem,
+ * so the mixer never waits for the file. libxmp's frame step uses the FPU
+ * (the mixer's own loops do not).
  *
  * Without either the game runs silent and says so once.
  *
@@ -49,6 +56,7 @@
 #include "video/recognizer.h"
 #include "configuration/settings.h"
 #include "snd_paula.h"
+#include "xmp.h"
 
 #include <exec/types.h>
 #include <exec/memory.h>
@@ -58,6 +66,8 @@
 #include <dos/dostags.h>
 #include <devices/ahi.h>
 #include <proto/exec.h>
+#include <devices/timer.h>
+#include <proto/timer.h>
 #include <proto/dos.h>
 
 #include <math.h>
@@ -119,6 +129,26 @@ static int rec_group;           /* sample_recognizer->Start/Stop */
 static int engine_started[PLAYERS];
 static float fx_volume = 1.0f;
 static float music_volume = 1.0f;
+
+/* the music (MixBuffer renders it): the context swapped under music_sem */
+static struct SignalSemaphore music_sem;
+static xmp_context music_ctx;           /* NULL: no song */
+static ULONG music_rate;                /* the rate its player runs at */
+static char *music_name;                /* remembered for a late open */
+static int music_play;                  /* Audio_PlayMusic .. Audio_StopMusic */
+static LONG parm_music_vol;             /* 0 silent .. VOL_ONE (under parm_sem) */
+static WORD *mus_buf;                   /* MIX_FRAMES stereo frames */
+static void MusicFree(xmp_context c);
+/* test aid GLTronMusicDump=<file>: the first MUS_DUMP_BUFS music buffers
+   as rendered (before the volume), written at the end -- compared with the
+   same song rendered on the host (tools/music_ref.c) */
+#define MUS_DUMP_BUFS 64
+static char mus_dump_name[128];
+static WORD *mus_dump;
+static int mus_dumped;                  /* buffers in mus_dump (the mixer's) */
+/* what a music buffer costs the mixer (E-clock ticks), printed at the end */
+extern struct Device *TimerBase;        /* system_amiga.c */
+static ULONG mus_ticks_sum, mus_ticks_max, mus_bufs, mus_eclock;
 
 /* the mixer process */
 static struct Process *mix_proc;
@@ -284,7 +314,7 @@ static int MixVoice(LONG *acc, const struct Sample *s, struct Voice *v, LONG lvo
 static void MixBuffer(WORD *out)
 {
 	struct VoiceParm eng[PLAYERS], rec;
-	LONG crash_vol;
+	LONG crash_vol, music_vol;
 	int crash_new, fx_on, i;
 	ULONG crash_step;
 	LONG x;
@@ -296,6 +326,7 @@ static void MixBuffer(WORD *out)
 	crash_new = parm_crash_pending;
 	parm_crash_pending = 0;
 	fx_on = parm_fx_on;
+	music_vol = parm_music_vol;
 	ReleaseSemaphore(&parm_sem);
 
 	/* new crashes take free voices (the oldest if none is free) */
@@ -318,7 +349,7 @@ static void MixBuffer(WORD *out)
 			for (i = 0; i < CRASH_VOICES; i++)
 				any |= v_crash[i].active;
 		}
-		if (!any) {
+		if (!any && music_vol == 0) {
 			for (i = 0; i < CRASH_VOICES; i++)
 				v_crash[i].active = 0;
 			memset(out, 0, MIX_BYTES);
@@ -343,6 +374,32 @@ static void MixBuffer(WORD *out)
 	} else {
 		for (i = 0; i < CRASH_VOICES; i++)
 			v_crash[i].active = 0;
+	}
+
+	/* the music: a buffer from libxmp (16-bit stereo, the mixer's rate),
+	   scaled and added; the song loops (loop count 0) */
+	if (music_vol > 0) {
+		ObtainSemaphore(&music_sem);
+		struct EClockVal t0, t1;
+		ULONG dt;
+
+		if (TimerBase != NULL)
+			mus_eclock = ReadEClock(&t0);
+		if (music_ctx != NULL && xmp_play_buffer(music_ctx, mus_buf, MIX_BYTES, 0) == 0) {
+			for (i = 0; i < MIX_FRAMES * 2; i++)
+				mix_acc[i] += ((LONG) mus_buf[i] * music_vol) >> 8;
+			if (mus_dump != NULL && mus_dumped < MUS_DUMP_BUFS)
+				memcpy(mus_dump + (size_t) mus_dumped++ * MIX_FRAMES * 2, mus_buf, MIX_BYTES);
+		}
+		ReleaseSemaphore(&music_sem);
+		if (TimerBase != NULL) {
+			ReadEClock(&t1);
+			dt = t1.ev_lo - t0.ev_lo;
+			mus_ticks_sum += dt;
+			if (dt > mus_ticks_max)
+				mus_ticks_max = dt;
+			mus_bufs++;
+		}
 	}
 
 	for (i = 0; i < MIX_FRAMES * 2; i++) {
@@ -464,6 +521,7 @@ static void MixerProc(void)
 {
 	ULONG rate;
 
+	Amiga_ProfMixerStart();     /* GLTronProfileMixer: this process sampled */
 	if (mix_want == SOUND_PAULA && Paula_Open(&rate)) {
 		mix_rate = rate;
 		mix_out = SOUND_PAULA;
@@ -474,6 +532,7 @@ static void MixerProc(void)
 	} else {
 		AhiLoop();      /* also when Paula's channels are taken */
 	}
+	Amiga_ProfMixerStop();
 
 	/* gone before the parent runs on: our code is in its seglist */
 	Forbid();
@@ -637,7 +696,7 @@ static int StartMixer(void)
 	mix_proc = CreateNewProcTags(NP_Entry, (ULONG) MixerProc,
 				     NP_Name, (ULONG) "GLTron sound",
 				     NP_Priority, 10,
-				     NP_StackSize, 8192,
+				     NP_StackSize, 16384,  /* libxmp's frame step */
 				     TAG_DONE);
 	if (mix_proc == NULL) {
 		fprintf(stderr, "[sound] the mixer process did not start: no sound\n");
@@ -685,12 +744,17 @@ static int AudioOpen(void)
 	if (audio_ok || mix_proc != NULL)
 		return audio_ok;
 	InitSemaphore(&parm_sem);
+	InitSemaphore(&music_sem);
 	mix_mute = Amiga_Tune('V');     /* read here, by the game's task */
 	mix_buf[0] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
 	mix_buf[1] = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
 	mix_acc = AllocVec(MIX_FRAMES * 2 * sizeof(LONG), MEMF_ANY);
+	mus_buf = AllocVec(MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
+	if (GetVar((CONST_STRPTR) "GLTronMusicDump", (STRPTR) mus_dump_name, sizeof(mus_dump_name), 0) > 0)
+		mus_dump = AllocVec((ULONG) MUS_DUMP_BUFS * MIX_BYTES, MEMF_ANY | MEMF_CLEAR);
 	mix_done_sig = AllocSignal(-1);
-	if (mix_buf[0] == NULL || mix_buf[1] == NULL || mix_acc == NULL || mix_done_sig == -1) {
+	if (mix_buf[0] == NULL || mix_buf[1] == NULL || mix_acc == NULL || mus_buf == NULL
+	    || mix_done_sig == -1) {
 		fprintf(stderr, "[sound] no memory for the mixer: no sound\n");
 		Amiga_AudioShutdown();
 		return 0;
@@ -726,6 +790,8 @@ static void AudioOpenLate(void)
 	for (i = 0; i < SMP_COUNT; i++)
 		if (sample_names[i] != NULL)
 			Audio_LoadSample(sample_names[i], i);
+	if (music_name != NULL)
+		Audio_LoadMusic(music_name);
 	ObtainSemaphore(&parm_sem);
 	parm_fx_on = gSettingsCache.playEffects;
 	ReleaseSemaphore(&parm_sem);
@@ -767,6 +833,29 @@ void Amiga_AudioShutdown(void)
 	if (mix_acc != NULL)
 		FreeVec(mix_acc);
 	mix_acc = NULL;
+	/* the mixer has ended: the music needs no lock now */
+	MusicFree(music_ctx);
+	music_ctx = NULL;
+	if (mus_bufs > 0 && mus_eclock > 0)
+		fprintf(stderr, "[sound] music: %lu buffers of %d frames, %lu us mean, %lu us max "
+			"(a buffer plays %lu us)\n", (unsigned long) mus_bufs, MIX_FRAMES,
+			(unsigned long) ((double) mus_ticks_sum / mus_bufs * 1e6 / mus_eclock),
+			(unsigned long) ((double) mus_ticks_max * 1e6 / mus_eclock),
+			(unsigned long) ((double) MIX_FRAMES * 1e6 / music_rate));
+	if (mus_dump != NULL) {
+		BPTR fh = Open((CONST_STRPTR) mus_dump_name, MODE_NEWFILE);
+		if (fh != 0) {
+			Write(fh, mus_dump, (LONG) mus_dumped * MIX_BYTES);
+			Close(fh);
+			fprintf(stderr, "[sound] %d music buffers (%lu Hz) written to %s\n",
+				mus_dumped, (unsigned long) music_rate, mus_dump_name);
+		}
+		FreeVec(mus_dump);
+		mus_dump = NULL;
+	}
+	if (mus_buf != NULL)
+		FreeVec(mus_buf);
+	mus_buf = NULL;
 	for (i = 0; i < SMP_COUNT; i++) {
 		FreeSample(&samples[i]);
 		free(sample_names[i]);
@@ -865,17 +954,92 @@ void Audio_SetMusicVolume(float volume)
 	music_volume = volume;
 }
 
+/* a song's player started at the mixer's rate, nearest-sample */
+static int MusicStart(xmp_context c)
+{
+	if (xmp_start_player(c, (int) mix_rate, 0) != 0)
+		return 0;
+	xmp_set_player(c, XMP_PLAYER_INTERP, XMP_INTERP_NEAREST);
+	return 1;
+}
+
+static void MusicFree(xmp_context c)
+{
+	if (c == NULL)
+		return;
+	xmp_end_player(c);
+	xmp_free_context(c);    /* releases the module too */
+}
+
+/* the mixer restarted on another output (Audio > Sound Output): the player
+   again at its rate, from the same pattern position */
+static void MusicRate(void)
+{
+	struct xmp_frame_info fi;
+
+	if (music_ctx == NULL || music_rate == mix_rate)
+		return;
+	ObtainSemaphore(&music_sem);
+	xmp_get_frame_info(music_ctx, &fi);
+	xmp_end_player(music_ctx);
+	if (MusicStart(music_ctx)) {
+		xmp_set_position(music_ctx, fi.pos);
+		music_rate = mix_rate;
+	}
+	ReleaseSemaphore(&music_sem);
+}
+
 void Audio_LoadMusic(char *name)
 {
-	(void) name;
+	xmp_context c, old;
+	struct xmp_module_info mi;
+
+	if (music_name == NULL || strcmp(music_name, name) != 0) {
+		char *copy = malloc(strlen(name) + 1);
+		if (copy != NULL)
+			strcpy(copy, name);
+		free(music_name);
+		music_name = copy;
+		name = copy;
+	}
+	if (!audio_ok || name == NULL)
+		return;
+	/* loaded into a context of its own: the mixer keeps playing the old
+	   song meanwhile */
+	c = xmp_create_context();
+	if (c == NULL) {
+		fprintf(stderr, "[sound] no memory for the music\n");
+		return;
+	}
+	if (xmp_load_module(c, name) != 0) {
+		fprintf(stderr, "[sound] can't load the song %s\n", name);
+		xmp_free_context(c);
+		return;
+	}
+	if (!MusicStart(c)) {
+		fprintf(stderr, "[sound] can't play the song %s\n", name);
+		xmp_free_context(c);
+		return;
+	}
+	xmp_get_module_info(c, &mi);
+	fprintf(stderr, "[sound] music: '%s' (%s, %d channels), %lu Hz, no interpolation\n",
+		mi.mod->name, mi.mod->type, mi.mod->chn, (unsigned long) mix_rate);
+	ObtainSemaphore(&music_sem);
+	old = music_ctx;
+	music_ctx = c;
+	music_rate = mix_rate;
+	ReleaseSemaphore(&music_sem);
+	MusicFree(old);
 }
 
 void Audio_PlayMusic(void)
 {
+	music_play = 1;
 }
 
 void Audio_StopMusic(void)
 {
+	music_play = 0;
 }
 
 /* once a frame from the game: every voice's volume, pan and pitch */
@@ -902,6 +1066,7 @@ void Audio_Idle(void)
 		RestartMixer();
 		if (!audio_ok)
 			return;
+		MusicRate();
 	}
 
 	memset(eng, 0, sizeof(eng));
@@ -970,5 +1135,8 @@ void Audio_Idle(void)
 	parm_rec = rec;
 	parm_crash_vol = (LONG) (fx_volume * VOL_ONE);
 	parm_fx_on = gSettingsCache.playEffects;
+	/* the music: while a song plays and Audio > Music is on */
+	parm_music_vol = (music_play && gSettingsCache.playMusic && music_ctx != NULL)
+		? (LONG) (music_volume * VOL_ONE) : 0;
 	ReleaseSemaphore(&parm_sem);
 }

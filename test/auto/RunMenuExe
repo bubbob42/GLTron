@@ -1,0 +1,16 @@
+.KEY tag/A,exe/A
+.BRA {
+.KET }
+; RunMenuExe -- GLTron (DEV:GLTron/{exe}) started into its menu for
+; MenuRestart; its text to DEV:Test/mr-{tag}.log, a done marker at the end.
+FailAt 1000
+CD DEV:GLTron
+SetEnv RadeonGLLog DEV:Test/mr-{tag}-lib.log
+SetEnv GLTronQuitAfter 110
+Assign LIBS: DEV:Libs/RadeonGL ADD
+{exe} -s >DEV:Test/mr-{tag}.log
+Echo "GLTron rc=$RC" >>DEV:Test/mr-{tag}.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+UnSetEnv GLTronQuitAfter
+UnSetEnv RadeonGLLog
+Echo >DEV:Test/mr-{tag}.done done

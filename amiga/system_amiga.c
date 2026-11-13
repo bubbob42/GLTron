@@ -41,6 +41,7 @@
 #include <proto/timer.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 Callbacks *current = 0;
@@ -309,6 +310,30 @@ static void Quit(int rc)
 	exit(rc);
 }
 
+/* the contexts opened so far (amiga/video_amiga.c) */
+extern unsigned long amiga_gl_generation;
+
+/* test aid GLTronQuitAfter=<seconds>: leave as the menu's Quit does once
+   that long has passed (unattended menu tests: test/auto/RunMenuRestart,
+   whose program text is only written when GLTron ends). Read once. */
+static long quit_after = -2;
+
+static void QuitAfter(void)
+{
+	char buf[16];
+
+	if (quit_after == -2) {
+		quit_after = -1;
+		if (GetVar((CONST_STRPTR) "GLTronQuitAfter", (STRPTR) buf, sizeof(buf), 0) > 0)
+			quit_after = atol(buf);
+		SystemGetElapsedTime();     /* the clock starts now */
+	}
+	if (quit_after > 0 && SystemGetElapsedTime() > (unsigned int) quit_after * 1000U) {
+		fprintf(stderr, "[test] GLTronQuitAfter: %ld s passed, leaving\n", quit_after);
+		Quit(0);
+	}
+}
+
 static void PollEvents(void)
 {
 	struct Window *win;
@@ -316,15 +341,18 @@ static void PollEvents(void)
 	ULONG cls;
 	UWORD code, qual;
 	WORD mx, my;
+	unsigned long gen;
 
 	if (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C)
 		Quit(5);
+	QuitAfter();
 
 	Amiga_JoyPoll();
 
 	win = Amiga_VideoInputWindow();
 	if (win == NULL || win->UserPort == NULL)
 		return;
+	gen = amiga_gl_generation;
 	while ((im = (struct IntuiMessage *) GetMsg(win->UserPort)) != NULL) {
 		cls = im->Class;
 		code = im->Code;
@@ -371,6 +399,14 @@ static void PollEvents(void)
 		default:
 			break;
 		}
+		/* A key or a click may have opened the screen again from inside
+		   its callback (the menu's Shadow Type, resolutions, Windowed,
+		   Display sync: c_video_restart). The window read above and its
+		   port are gone then -- GetMsg on them read freed memory and
+		   ReplyMsg jumped into it (Guru 80000003, the user 2026-11-13).
+		   Stop here; the next round reads the new window's port. */
+		if (amiga_gl_generation != gen)
+			break;
 	}
 }
 

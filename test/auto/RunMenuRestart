@@ -1,0 +1,58 @@
+.KEY tag/A,exe/A
+.BRA {
+.KET }
+; RunMenuRestart -- the user's crash path (2026-11-13, Guru 80000003 in 0.7):
+; GLTron in its menu, then keys as a player presses them -- Video > Detail
+; Options > Shadow Type, Return: the screen opened again from inside the
+; key's callback -- then two more keys (read from the NEW window) and out
+; through the menu's Quit: Escape twice (each parent starts on its first
+; item), Up (the root menu wraps round to Quit), Return. Raw keys: 77 down,
+; 76 up, 68 return, 69 escape.
+; Every step grabbed (DEV:Test/mr-{tag}-N.ppm).
+FailAt 1000
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunMenuExe {tag} {exe}
+Wait 30
+DEV:Test/Grab 0 0 640 480 DEV:Test/mr-{tag}-0.ppm
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=68
+Wait 3
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=68
+Wait 3
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/Grab 0 0 640 480 DEV:Test/mr-{tag}-1.ppm
+DEV:Test/InputPoke KEY=68
+Wait 15
+DEV:Test/Grab 0 0 640 480 DEV:Test/mr-{tag}-2.ppm
+DEV:Test/InputPoke KEY=77
+Wait 2
+DEV:Test/InputPoke KEY=76
+Wait 3
+DEV:Test/Grab 0 0 640 480 DEV:Test/mr-{tag}-3.ppm
+DEV:Test/InputPoke KEY=69
+Wait 2
+DEV:Test/InputPoke KEY=69
+Wait 2
+DEV:Test/InputPoke KEY=76
+Wait 2
+DEV:Test/InputPoke KEY=68
+; the menu's Quit ("[script] calling action of 'Quit'" in the log: the keys
+; after the restart reached the new window) shows GLTron's credits, which
+; wait; GLTronQuitAfter (110 s, RunMenuExe) ends them. MEASURED 2026-11-13:
+; GLTronNew restarted the screen, took Quit and left; GLTronOld (0.7) never
+; came back -- the emulated machine went down, the test ran into its LIMIT.
+Execute DEV:Test/WaitDone DEV:Test/mr-{tag}.done

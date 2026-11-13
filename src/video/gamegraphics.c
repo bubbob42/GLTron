@@ -352,8 +352,18 @@ void drawCam(Player *p, PlayerVisual* pV) {
 	
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
+#ifdef GLTRON_AMIGA
+  /* GLTron for AmigaOS: GLTron 0.70 divides the viewport's int sizes, so a
+     4:3 view gets the ratio 1 -- the picture drawn 4/3 wide, GLTron's look
+     ever since. Kept exactly for 4:3 (w * 3 / (h * 4) is 1.0 there, and 2.0
+     for a 4:3 screen's halves, as before); a wider screen (16:9) keeps that
+     look and shows more at the sides instead of stretching further. */
+  doPerspective(gSettingsCache.fov, (float) (d->vp_w * 3) / (float) (d->vp_h * 4),
+                gSettingsCache.znear, game2->rules.grid_size * 6.5f);
+#else
   doPerspective(gSettingsCache.fov, d->vp_w / d->vp_h,
                 gSettingsCache.znear, game2->rules.grid_size * 6.5f);
+#endif
 
   glMatrixMode(GL_MODELVIEW);
   glLoadIdentity();

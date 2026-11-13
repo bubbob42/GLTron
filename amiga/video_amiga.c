@@ -24,6 +24,7 @@
 #include "amiga_video.h"
 
 #include <exec/types.h>
+#include <exec/memory.h>
 #include <intuition/intuition.h>
 #include <proto/exec.h>
 #include <proto/dos.h>
@@ -178,6 +179,45 @@ static void MaybeShot(void)
 	if (SystemWriteBMP(name, vid_w, vid_h, pix) == 0)
 		fprintf(stderr, "[video] frame %ld written to %s\n", shot_frame, name);
 	free(pix);
+}
+
+/* Test aid: with the variable GLTronAt="N lua" the Lua line runs after
+ * the time demo's Nth frame (src/game/timedemo.c) -- a menu item's own
+ * store function, e.g. "100 Menu.ShadowStyle.store(1)": the live screen
+ * restart the menu does, in an unattended run. A screen restart starts the
+ * time demo again (updateCallbacks), so the line would run every 100
+ * frames: GLTronAtCount=K (default 1) says how often. The free memory is
+ * printed each time. Read once. */
+static long at_frame = -2;
+static long at_left;
+static char at_lua[200];
+
+const char *Amiga_FrameAction(int frame)
+{
+	char buf[220];
+	char *sp;
+
+	if (at_frame == -2) {
+		at_frame = -1;
+		at_left = 1;
+		if (GetVar((CONST_STRPTR) "GLTronAt", (STRPTR) buf, sizeof(buf), 0) > 0) {
+			sp = strchr(buf, ' ');
+			if (sp != NULL) {
+				*sp = 0;
+				at_frame = atol(buf);
+				strncpy(at_lua, sp + 1, sizeof(at_lua) - 1);
+				at_lua[sizeof(at_lua) - 1] = 0;
+			}
+		}
+		if (GetVar((CONST_STRPTR) "GLTronAtCount", (STRPTR) buf, sizeof(buf), 0) > 0)
+			at_left = atol(buf);
+	}
+	if (at_frame <= 0 || frame != at_frame || at_lua[0] == 0 || at_left <= 0)
+		return NULL;
+	at_left--;
+	fprintf(stderr, "[test] free memory %lu (chip %lu), %ld more to come\n",
+		(unsigned long) AvailMem(MEMF_ANY), (unsigned long) AvailMem(MEMF_CHIP), at_left);
+	return at_lua;
 }
 
 void SystemSwapBuffers(void)

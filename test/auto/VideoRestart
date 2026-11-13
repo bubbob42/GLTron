@@ -1,0 +1,59 @@
+; VideoRestart -- the live screen restart the menu does (user 2026-11-13:
+; "gltron crashes if I select the shadows-option in settings"). The time
+; demo runs on the null card and after frame 100 a menu item's own store
+; function runs (test aid GLTronAt, amiga/video_amiga.c), as a click in the
+; menu would; the restart starts the time demo again, GLTronAtCount says how
+; often the line runs (the free memory is printed each time):
+;   sh11/sh13  Menu.ShadowStyle.store(1) once ("stencil": use_stencil on,
+;              no stencil buffer here, GLTron's own fallback, the screen
+;              opened again), RadeonGL 0.11 / 0.13
+;   lk13       the same six times (a leak shows in the free memory)
+;   sy13       Menu.DisplaySync.store(2) once
+;   wi13       Menu._1280x720.action() once (a 16:9 screen)
+; The time demo must end (its frame line), the command checker clean.
+; LIMIT 1800
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/td-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+SetEnv GLTronAtCount 1
+SetEnv GLTronAt "100 Menu.ShadowStyle.store(1)"
+Run >NIL: Execute DEV:Test/RunTimedemoLib sh11 300 RadeonGL 0
+Execute DEV:Test/WaitDone DEV:Test/td-sh11.done
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunTimedemoLib sh13 300 R13 0
+Execute DEV:Test/WaitDone DEV:Test/td-sh13.done
+Delete >NIL: DEV:GLTron/GLTron.prefs
+SetEnv GLTronAtCount 6
+Run >NIL: Execute DEV:Test/RunTimedemoLib lk13 300 R13 0
+Execute DEV:Test/WaitDone DEV:Test/td-lk13.done
+Delete >NIL: DEV:GLTron/GLTron.prefs
+SetEnv GLTronAtCount 1
+SetEnv GLTronAt "100 Menu.DisplaySync.store(2)"
+Run >NIL: Execute DEV:Test/RunTimedemoLib sy13 300 R13 0
+Execute DEV:Test/WaitDone DEV:Test/td-sy13.done
+Delete >NIL: DEV:GLTron/GLTron.prefs
+SetEnv GLTronAt "100 Menu._1280x720.action()"
+Run >NIL: Execute DEV:Test/RunTimedemoLib wi13 300 R13 0
+Execute DEV:Test/WaitDone DEV:Test/td-wi13.done
+Delete >NIL: DEV:GLTron/GLTron.prefs
+UnSetEnv GLTronAt
+UnSetEnv GLTronAtCount
+Echo "=== shadow, RadeonGL 0.11 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-sh11.log >>DEV:Test/auto.log
+Search DEV:Test/td-sh11-lib.log "checker" >>DEV:Test/auto.log
+Echo "=== shadow, RadeonGL 0.13 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-sh13.log >>DEV:Test/auto.log
+Search DEV:Test/td-sh13-lib.log "checker" >>DEV:Test/auto.log
+Echo "=== shadow six times, RadeonGL 0.13 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-lk13.log >>DEV:Test/auto.log
+Search DEV:Test/td-lk13-lib.log "checker" >>DEV:Test/auto.log
+Echo "=== sync, RadeonGL 0.13 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-sy13.log >>DEV:Test/auto.log
+Search DEV:Test/td-sy13-lib.log "checker" >>DEV:Test/auto.log
+Echo "=== wide (1280 x 720), RadeonGL 0.13 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-wi13.log >>DEV:Test/auto.log
+Search DEV:Test/td-wi13-lib.log "checker" >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

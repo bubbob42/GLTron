@@ -79,12 +79,17 @@ GAME_SRC := src/gltron.c \
 
 AMIGA_SRC := $(addprefix amiga/,main_amiga.c system_amiga.c video_amiga.c joy_amiga.c \
               directory_amiga.c init_amiga.c audio_amiga.c snd_paula.c stb_image_impl.c \
-              prof_amiga.c panflip_amiga.c)
+              prof_amiga.c panflip_amiga.c libgcc64.c)
 
 # Frank Wille's Paula audio interrupt (from Amiga GLQuake, unchanged)
 AMIGA_ASM := amiga/snd_int68k_gas.s
 
-SRCS     := $(LUA_SRC) $(NEBU_SRC) $(GAME_SRC) $(AMIGA_SRC)
+# libxmp-lite 4.7.4 (MIT licence: amiga/thirdparty/libxmp-lite/README): the
+# music, an Impulse Tracker module, mixed by amiga/audio_amiga.c
+XMP_DIR  := amiga/thirdparty/libxmp-lite
+XMP_SRC  := $(wildcard $(XMP_DIR)/src/*.c) $(wildcard $(XMP_DIR)/src/loaders/*.c)
+XMP_DEFS := -DLIBXMP_CORE_PLAYER -DLIBXMP_STATIC -DLIBXMP_NO_DEPACKERS
+SRCS     := $(LUA_SRC) $(NEBU_SRC) $(GAME_SRC) $(AMIGA_SRC) $(XMP_SRC)
 # RadeonGL's PC sampler (GLTronProfile=<file>, amiga/prof_amiga.c)
 RGL_DIR  ?= ../RadeonGL
 # cybergraphics.library's headers (RadeonGL's copy): the own present's pixel
@@ -118,6 +123,12 @@ $(PCPROF_O): $(RGL_DIR)/glsmoke/pcprof.c $(RGL_DIR)/glsmoke/pcprof.h
 	$(CC) -std=gnu99 -noixemul $(CPUFLAGS) -O2 -Wall -Wno-pointer-sign -c -o $@ $<
 
 $(OBJDIR)/amiga/prof_amiga.o: CFLAGS += -I$(RGL_DIR)/glsmoke
+
+# libxmp-lite with its own flags (not GLTron's port header and defines)
+$(addprefix $(OBJDIR)/,$(XMP_SRC:.c=.o)): CFLAGS := -std=gnu99 -noixemul $(CPUFLAGS) \
+	-O2 -fno-strict-aliasing -Wall -Wno-pointer-sign $(XMP_DEFS) -I$(XMP_DIR)/include \
+	-I$(XMP_DIR)/src
+$(OBJDIR)/amiga/audio_amiga.o: CFLAGS += $(XMP_DEFS) -I$(XMP_DIR)/include
 
 $(OBJDIR)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -170,7 +181,7 @@ autotest: all $(AUTOTEST_CONFIG)
 	@test -f fsuae/local/autotest-System-040.hdf || { echo "no fsuae/local/autotest-System-040.hdf (copy RadeonGL's)"; exit 2; }
 	@test -f dist/Libs/RadeonGL/minigl.library || { echo "no dist/Libs/RadeonGL/minigl.library (RadeonGL 0.11)"; exit 2; }
 	@mkdir -p dist/Test
-	cp test/auto/RunTimedemo test/auto/RunTimedemoExe test/auto/RunTimedemoSnd test/auto/RunCensus test/auto/WaitDone test/auto/InstallClicks test/auto/InstallClicksAverage test/auto/RunTimedemoLib dist/Test/
+	cp test/auto/RunTimedemo test/auto/RunTimedemoExe test/auto/RunTimedemoSnd test/auto/RunCensus test/auto/WaitDone test/auto/InstallClicks test/auto/InstallClicksAverage test/auto/RunTimedemoLib test/auto/RunMenuExe test/auto/RunMenuRestart test/auto/RunTimedemoMus dist/Test/
 	@for t in Grab InputPoke; do test -f dist/Test/$$t || cp ../RadeonGL/dist/Test/$$t dist/Test/; done
 	tools/autotest.sh $(AUTOTEST_CONFIG) $(T)
 

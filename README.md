@@ -10,7 +10,7 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.7. See "State" below.
+Status: 0.8. See "State" below.
 
 ## Requirements
 
@@ -86,7 +86,8 @@ compiles as it is, through shim headers named `SDL.h` and `SDL_opengl.h`
 | `amiga/main_amiga.c` | | FPU check, a 512 KB stack of its own, one way out (`exit` closes GL first), Ctrl-C handling, numbers in the C locale |
 | `amiga/system_amiga.c` | `nebu/base/system.c`, `nebu/input/input_system.c` | main loop, millisecond clock, keyboard (the user's keymap), mouse |
 | `amiga/video_amiga.c` | `nebu/video/video_system.c` | the MiniGL context on a screen or in a window, screenshots as BMP |
-| `amiga/audio_amiga.c` | `nebu/audio/*.cpp`, `src/audio/sound_glue.cpp` | the mixer: engines and the recognizer in 3D, crashes; out through Paula or AHI |
+| `amiga/audio_amiga.c` | `nebu/audio/*.cpp`, `src/audio/sound_glue.cpp` | the mixer: engines and the recognizer in 3D, crashes, the music (libxmp-lite); out through Paula or AHI |
+| `amiga/thirdparty/libxmp-lite/` | SDL_sound, MikMod | the music: libxmp-lite 4.7.4 (MIT), plays the Impulse Tracker song |
 | `amiga/snd_paula.c`, `amiga/snd_int68k_gas.s` | | sound straight to Paula: Frank Wille's driver from the Amiga port of Quake |
 | `amiga/joy_amiga.c` | SDL joystick | lowlevel.library, joystick port only |
 | `amiga/directory_amiga.c` | `nebu/filesystem/directory.c`, `findpath.c` | drawer lists, `MakeDir` |
@@ -143,7 +144,7 @@ AmiAgent (files in `Work:GLTron` only); `tools/hw/drawer_check.py` puts
 the release drawer and the installed one into RAM:GLT on a real
 Workbench and opens both windows, to see the icon layout.
 
-## State (0.7, 13 November 2026)
+## State (0.8, 14 November 2026)
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
@@ -187,6 +188,32 @@ New in 0.7: the Installer makes a drawer `GLTron` in the drawer you choose
 it goes into it and keeps the settings) -- Reflector's form. Before, the
 drawer chosen was the installation itself, so choosing Work: put GLTron's
 files straight into Work:.
+
+New in 0.8:
+
+- **Music**: GLTron's song (an Impulse Tracker module, 12 channels) is
+  played by libxmp-lite 4.7.4 (MIT, `amiga/thirdparty/libxmp-lite/`)
+  inside GLTron's mixer, through Paula or AHI, nearest-sample, on by
+  default as upstream; Audio > Music, Music Volume and Song work. MEASURED
+  on the A4000D (68060/50, Paula at 22,168 Hz): 8.7 ms mean, 14.2 ms at
+  most, for each 46.2 ms of music -- about 19% of the CPU while it plays
+  (the user chose to keep 22 kHz stereo). A profile of the sound process
+  (`GLTronProfileMixer=1`): libxmp's mixer 27%, play_frame 11%, softmixer
+  10%, GLTron's MixBuffer 13%, exec 9%. The first 64 buffers are
+  byte-identical on the A4000D's 68060 and FS-UAE's 68040
+  (`test/auto/TimedemoMusic`).
+- **No crash when a menu item opens the screen again** (Shadow Type, the
+  sizes, Windowed, Display sync): 0.7's input loop kept reading the closed
+  window's port after the key's callback had restarted the screen (Guru
+  80000003 on the A4000D). `test/auto/MenuRestart` chooses Shadow Type with
+  keys in the real menu: the new build goes on, 0.7 takes the emulated
+  machine down. `tools/hw/menu_restart.py` does the same on a real Amiga.
+- **16:9 screen sizes**: 640 x 360, 854 x 480, 1280 x 720, 1920 x 1080
+  (1280 x 720 opened on the A4000D's Radeon). GLTron's 4:3 look is kept
+  exactly (seven frames byte-identical to 0.7); a wider screen shows more
+  at the sides.
+- Test aids: `GLTronAt="N lua"` (a menu item's action after the time
+  demo's frame N), `GLTronQuitAfter=<s>`, `GLTronMusicDump=<file>`.
 
 New in 0.6: GLTron's program and drawer icons, drawn for the port by
 Martin "Mason" Merz (they replace 0.5's icons rendered from the light
@@ -303,8 +330,6 @@ New in 0.2:
 
 Known:
 
-- **Music** (the `.it` module) is not played yet; sound effects go through
-  AHI but have not been heard on hardware yet.
 - RadeonGL 0.11 draws the Recognizer's outline (`glPolygonMode(GL_LINE)`)
   filled, a solid red block; GLTron's look is a black body under a red
   wireframe. RadeonGL's 0.12 release candidate draws it right.
@@ -334,7 +359,9 @@ names every GL call a library refuses.
 
 GNU General Public License version 2 or later, as GLTron (`COPYING`).
 Lua 5.0 (`lua/`) is under its own MIT-style licence; stb_image
-(`amiga/thirdparty/`) is public domain or MIT.
+(`amiga/thirdparty/`) is public domain or MIT; libxmp-lite 4.7.4
+(`amiga/thirdparty/libxmp-lite/`, Claudio Matsuoka and Hipolito Carraro
+Jr) is under the MIT licence (its `README`).
 
 ## Made with AI
 

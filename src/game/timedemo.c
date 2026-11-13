@@ -179,6 +179,18 @@ void idleTimedemo(void) {
 	SystemPostRedisplay();
 	frames++;
 	game2->time.lastFrame += 20;
+#ifdef GLTRON_AMIGA
+	{
+		/* test aid GLTronAt (amiga/video_amiga.c): a menu item's action
+		   between two frames, as the menu runs it */
+		const char *lua = Amiga_FrameAction(frames);
+		if(lua != NULL) {
+			fprintf(stderr, "[test] after frame %d: %s\n", frames, lua);
+			scripting_Run(lua);
+			fprintf(stderr, "[test] back in the time demo\n");
+		}
+	}
+#endif
 }
 
 void keyTimedemo(int state, int key, int x, int y) {

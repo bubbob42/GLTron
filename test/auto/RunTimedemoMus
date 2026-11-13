@@ -1,0 +1,17 @@
+.KEY tag/A,exe/A,args/F
+.BRA {
+.KET }
+; RunTimedemoMus -- the time demo WITH sound and music (320 x 240), the first
+; 64 music buffers dumped to DEV:Test/mus-{tag}.raw (GLTronMusicDump), the
+; program DEV:GLTron/{exe}; its text to DEV:Test/mus-{tag}.log.
+FailAt 1000
+CD DEV:GLTron
+SetEnv RadeonGLLog DEV:Test/mus-{tag}-lib.log
+SetEnv GLTronMusicDump DEV:Test/mus-{tag}.raw
+Assign LIBS: DEV:Libs/RadeonGL ADD
+DEV:GLTron/{exe} -T -1 {args} >DEV:Test/mus-{tag}.log
+Echo "GLTron rc=$RC" >>DEV:Test/mus-{tag}.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv GLTronMusicDump
+Echo >DEV:Test/mus-{tag}.done done

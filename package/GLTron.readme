@@ -10,7 +10,7 @@ Requires:     a 68040 or 68060 with FPU (or a PiStorm's Emu68);
               Radeon 8500 to 9250, or PiStorm3D 30.0; AmigaOS 3.1+.
 Kurz:         GLTron-Lichtrenner fuer minigl.library
 
-GLTron for AmigaOS  --  @VERSION@  --  13.11.2026
+GLTron for AmigaOS  --  @VERSION@  --  14.11.2026
 
 
 WHAT IT IS
@@ -58,7 +58,6 @@ with RadeonGL 0.11, 25.2 with RadeonGL 0.12; A1200 with a PiStorm CM4
 
 KNOWN LIMITS
 
-- GLTron's music is not played yet; the sound effects are.
 - RadeonGL 0.11 draws the Recognizer's outline filled; 0.12 draws it
   right.
 
@@ -76,7 +75,8 @@ his permission.
 LICENCE
 
 GNU General Public License version 2 or later, as GLTron (COPYING); the
-complete source is in the archive's Source drawer.
+complete source is in the archive's Source drawer. The music is played by
+libxmp-lite (Claudio Matsuoka and Hipolito Carraro Jr, MIT licence).
 
 
 MADE WITH AI
@@ -87,6 +87,8 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.8  music (libxmp-lite); 16:9 screen sizes; no crash when a menu item
+     opens the screen again (Shadow Type, sizes, Windowed, Display sync)
 0.7  the Installer makes a drawer GLTron in the drawer you choose
 0.6  program and drawer icons by Martin "Mason" Merz
 0.5  Installer, icons and an AmigaGuide manual; display sync (no

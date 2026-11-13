@@ -390,6 +390,24 @@ Menu = {
       type = MenuC.type.action, caption = "1600 x 1200",
       action =  function() settings.width = 1600; settings.height = 1200; c_video_restart(); end
    },
+   -- GLTron for AmigaOS: 16:9 screens (a mode the display database lacks
+   -- falls back to 640 x 480, amiga/video_amiga.c)
+   _640x360 = {
+      type = MenuC.type.action, caption = "640 x 360 (16:9)",
+      action =  function() settings.width = 640; settings.height = 360; c_video_restart(); end
+   },
+   _854x480 = {
+      type = MenuC.type.action, caption = "854 x 480 (16:9)",
+      action =  function() settings.width = 854; settings.height = 480; c_video_restart(); end
+   },
+   _1280x720 = {
+      type = MenuC.type.action, caption = "1280 x 720 (16:9)",
+      action =  function() settings.width = 1280; settings.height = 720; c_video_restart(); end
+   },
+   _1920x1080 = {
+      type = MenuC.type.action, caption = "1920 x 1080 (16:9)",
+      action =  function() settings.width = 1920; settings.height = 1080; c_video_restart(); end
+   },
    WindowMode = {
       type = MenuC.type.list, caption = "Windowed",
       labels = { "off", "on" },
@@ -593,7 +611,8 @@ Menu.DetailsMenu.items = {
 }
 Menu.ScreenMenu.items = {
    "_320x240", "_512x384", "_640x480", "_800x600", "_1024x768", "_1280x1024",
-   "_1600x1200", "WindowMode", "DisplaySync"
+   "_1600x1200", "_640x360", "_854x480", "_1280x720", "_1920x1080",
+   "WindowMode", "DisplaySync"
 }
 
 Menu.AudioMenu.items = { "Music", "FX", "SoundOutput", "Music_Volume", "FX_Volume", "Song" }

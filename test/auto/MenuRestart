@@ -1,0 +1,21 @@
+; MenuRestart -- regression test for the user's crash (2026-11-13): Shadow
+; Type chosen with keys in the real menu (DEV:Test/RunMenuRestart), first
+; with the build under test (GLTronNew), then with 0.7 (GLTronOld), whose
+; input loop read the closed window's port after the restart (Guru
+; 80000003 on the A4000D). New: the screen opened twice, the keys after it
+; still answered (the menu's lines in the log), GLTron left through CTRL-C
+; (rc 5). Old: expected to fail -- the test must tell them apart; it runs
+; LAST, as it may take the machine down.
+; LIMIT 900
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/mr-#?
+Echo "=== new (GLTronNew) ===" >>DEV:Test/auto.log
+Execute DEV:Test/RunMenuRestart new GLTronNew
+Type DEV:Test/mr-new.log >>DEV:Test/auto.log
+Echo "=== old (GLTronOld, 0.7) ===" >>DEV:Test/auto.log
+Execute DEV:Test/RunMenuRestart old GLTronOld
+Type DEV:Test/mr-old.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

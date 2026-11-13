@@ -28,7 +28,14 @@ int main(int argc, char *argv[]);
 static char prof_path[256];
 static ULONG prof_lib;
 
-void Amiga_ProfStart(void)
+static int ProfMixerWanted(void)
+{
+	char buf[8];
+
+	return GetVar((CONST_STRPTR) "GLTronProfileMixer", (STRPTR) buf, sizeof(buf), 0) > 0;
+}
+
+static void ProfStart(void)
 {
 	if (prof_lib != 0)
 		return;
@@ -51,10 +58,39 @@ void Amiga_ProfStart(void)
 	}
 }
 
-void Amiga_ProfStop(void)
+static void ProfStop(void)
 {
 	if (prof_lib == 0)
 		return;
 	PcProf_Stop(prof_path, prof_lib, (ULONG) main);
 	prof_lib = 0;
+}
+
+/* the timedemo (the game's task) -- not when the mixer is profiled */
+void Amiga_ProfStart(void)
+{
+	if (!ProfMixerWanted())
+		ProfStart();
+}
+
+void Amiga_ProfStop(void)
+{
+	if (!ProfMixerWanted())
+		ProfStop();
+}
+
+/* GLTronProfileMixer=1 (with GLTronProfile=<file>): the sound process
+ * sampled instead, from its start to its end (amiga/audio_amiga.c's
+ * MixerProc; the sampler's reply port is the caller's, so the same task
+ * starts and stops it) */
+void Amiga_ProfMixerStart(void)
+{
+	if (ProfMixerWanted())
+		ProfStart();
+}
+
+void Amiga_ProfMixerStop(void)
+{
+	if (ProfMixerWanted())
+		ProfStop();
 }

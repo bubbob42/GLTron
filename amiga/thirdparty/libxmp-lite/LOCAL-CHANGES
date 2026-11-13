@@ -1,0 +1,16 @@
+libxmp-lite 4.7.4 in GLTron for AmigaOS -- the sources as released
+(libxmp-lite-4.7.4.tar.gz, github.com/libxmp/libxmp, 2026-10-10: src/,
+src/loaders/, include/libxmp-lite/xmp.h as include/xmp.h, README with the
+MIT licence), with one local change:
+
+- src/precomp_lut.h: the four cubic-spline tables are no longer `const`.
+  This a.out toolchain puts const data into the code section, where
+  RadeonGL's tools/check_fpu060.py (run on every link) read four of the
+  table's words as FDBF -- an FPU instruction the 68060 traps -- and
+  failed the build. As plain data they sit in the data section. GLTron
+  plays with nearest-sample mixing; the tables (spline interpolation) are
+  not even read. 2026-11-13.
+
+Built by GLTron's Makefile (XMP_SRC) with LIBXMP_CORE_PLAYER,
+LIBXMP_STATIC and LIBXMP_NO_DEPACKERS; amiga/libgcc64.c gives it the
+__muldi3 this toolchain's empty libgcc.a lacks.
