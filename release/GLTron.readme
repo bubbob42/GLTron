@@ -2,7 +2,7 @@ Short:        GLTron light cycles for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
 Author:       A. Umbach and contributors (GLTron), M. Gerards (Amiga port)
 Type:         game/actio
-Version:      0.6
+Version:      0.7
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
 Requires:     a 68040 or 68060 with FPU (or a PiStorm's Emu68);
@@ -10,7 +10,7 @@ Requires:     a 68040 or 68060 with FPU (or a PiStorm's Emu68);
               Radeon 8500 to 9250, or PiStorm3D 30.0; AmigaOS 3.1+.
 Kurz:         GLTron-Lichtrenner fuer minigl.library
 
-GLTron for AmigaOS  --  0.6  --  13.11.2026
+GLTron for AmigaOS  --  0.7  --  13.11.2026
 
 
 WHAT IT IS
@@ -87,6 +87,7 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.7  the Installer makes a drawer GLTron in the drawer you choose
 0.6  program and drawer icons by Martin "Mason" Merz
 0.5  Installer, icons and an AmigaGuide manual; display sync (no
      tearing), on the PiStorm too
