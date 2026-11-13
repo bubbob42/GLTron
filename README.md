@@ -10,7 +10,7 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.6. See "State" below.
+Status: 0.7. See "State" below.
 
 ## Requirements
 
@@ -27,11 +27,12 @@ Status: 0.6. See "State" below.
 
 The release archive `GLTron.lha` holds one drawer, `GLTron`: double-click
 `Install` there. The Installer (AmigaOS 3.2's, V44) checks for a 68040 or
-68060 with FPU, asks for a drawer (`Work:GLTron` by default; a NOVICE is
-asked nothing), copies the program, its data drawers and `GLTron.guide`,
-gives the drawer GLTron's icon when it has none, keeps an older
-installation's `GLTron.prefs`, and says on its closing page whether a
-minigl.library is in LIBS:. `GLTron.guide` is the manual.
+68060 with FPU, asks where GLTron should go (`Work:` by default; a NOVICE
+is asked nothing) and makes a drawer `GLTron` there unless one exists,
+copies the program, its data drawers and `GLTron.guide` into it, gives
+the drawer GLTron's icon when it has none, keeps an older installation's
+`GLTron.prefs`, and says on its closing page whether a minigl.library is
+in LIBS:. `GLTron.guide` is the manual.
 
 ## Running
 
@@ -131,7 +132,8 @@ crash test's prefilter against GLTron's own intersection code.
 
 runs the Installer unattended at NOVICE twice (a fresh drawer without a
 minigl.library; again over it with a `GLTron.prefs` and the library),
-plays the time demo with the INSTALLED program and opens the installed
+once more from nothing at AVERAGE (the askdir page: the drawer `GLTron`
+made inside `Work:`), plays the time demo with the INSTALLED program and opens the installed
 guide in MultiView; the Installer's pages and the guide are grabbed
 (`dist/Test/inst-*.ppm`, `guide-*.ppm`). `tools/check_installer.py`
 lints the script.
@@ -141,7 +143,7 @@ AmiAgent (files in `Work:GLTron` only); `tools/hw/drawer_check.py` puts
 the release drawer and the installed one into RAM:GLT on a real
 Workbench and opens both windows, to see the icon layout.
 
-## State (0.6, 13 November 2026)
+## State (0.7, 13 November 2026)
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
@@ -179,6 +181,12 @@ and the trails streamed (RadeonGL's static and dynamic arrays
 extensions), Lua's garbage collected every 16th frame, AHI not opened while
 sound is off. *Detail Options > Cycle Detail* "low" or "ugly" makes it
 faster still (simpler cycle and explosion models).
+
+New in 0.7: the Installer makes a drawer `GLTron` in the drawer you choose
+(Work: by default), unless one is there already (an older installation:
+it goes into it and keeps the settings) -- Reflector's form. Before, the
+drawer chosen was the installation itself, so choosing Work: put GLTron's
+files straight into Work:.
 
 New in 0.6: GLTron's program and drawer icons, drawn for the port by
 Martin "Mason" Merz (they replace 0.5's icons rendered from the light

@@ -170,7 +170,7 @@ autotest: all $(AUTOTEST_CONFIG)
 	@test -f fsuae/local/autotest-System-040.hdf || { echo "no fsuae/local/autotest-System-040.hdf (copy RadeonGL's)"; exit 2; }
 	@test -f dist/Libs/RadeonGL/minigl.library || { echo "no dist/Libs/RadeonGL/minigl.library (RadeonGL 0.11)"; exit 2; }
 	@mkdir -p dist/Test
-	cp test/auto/RunTimedemo test/auto/RunTimedemoExe test/auto/RunTimedemoSnd test/auto/RunCensus test/auto/WaitDone test/auto/InstallClicks test/auto/RunTimedemoLib dist/Test/
+	cp test/auto/RunTimedemo test/auto/RunTimedemoExe test/auto/RunTimedemoSnd test/auto/RunCensus test/auto/WaitDone test/auto/InstallClicks test/auto/InstallClicksAverage test/auto/RunTimedemoLib dist/Test/
 	@for t in Grab InputPoke; do test -f dist/Test/$$t || cp ../RadeonGL/dist/Test/$$t dist/Test/; done
 	tools/autotest.sh $(AUTOTEST_CONFIG) $(T)
 

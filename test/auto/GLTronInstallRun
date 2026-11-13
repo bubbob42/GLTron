@@ -9,6 +9,10 @@
 ;   B: again, over it, with a GLTron.prefs in the drawer and RadeonGL's
 ;      library in LIBS: -- the prefs file untouched, the closing page says
 ;      the settings are kept and nothing about minigl.library.
+;   C: again from nothing, at AVERAGE (DEV:Test/InstallClicksAverage): the
+;      askdir page offers Work: (the PARENT), and the Installer makes the
+;      drawer GLTron inside it -- the same files as A, nothing of GLTron's
+;      directly in the parent (the drawer's own icon apart).
 ;   G: the installed GLTron.guide in MultiView -- grabbed, then one link
 ;      followed and grabbed (a malformed guide shows as plain text, so the
 ;      pictures, not MultiView's start, tell).
@@ -28,8 +32,10 @@ EndIf
 Version $inst >>DEV:Test/auto.log
 Assign >NIL: Work: EXISTS
 If WARN
+  Set parent SYS:
   Set dest SYS:GLTron
 Else
+  Set parent Work:
   Set dest Work:GLTron
 EndIf
 Echo "expected drawer: $dest" >>DEV:Test/auto.log
@@ -87,6 +93,26 @@ List $dest LFORMAT "  %n %l" >>DEV:Test/auto.log
 Echo "  the prefs file now:" >>DEV:Test/auto.log
 Type $dest/GLTron.prefs >>DEV:Test/auto.log
 Assign LIBS: DEV:Libs/RadeonGL REMOVE
+
+Echo "=== C: from nothing again (AVERAGE), the drawer made in the parent ===" >>DEV:Test/auto.log
+CD RAM:
+Delete >NIL: $dest ALL QUIET
+Delete >NIL: $dest.info QUIET
+If EXISTS $dest
+  Echo "  FAIL: $dest still there before C" >>DEV:Test/auto.log
+EndIf
+CD DEV:Release/GLTron
+Run >NIL: Execute DEV:Test/InstallClicksAverage RAM:InstDone3 c
+FailAt 100
+$inst SCRIPT DEV:Release/GLTron/Install APPNAME "GLTron" MINUSER NOVICE DEFUSER AVERAGE NOPRETEND NOLOG
+Echo "  Installer RC $RC (0 = it reached its own (exit) page)" >>DEV:Test/auto.log
+FailAt 1000
+Echo >RAM:InstDone3 done
+List $dest LFORMAT "  %n %l" >>DEV:Test/auto.log
+List $dest.info LFORMAT "  drawer icon %n %l" >>DEV:Test/auto.log
+Version $dest/GLTron >>DEV:Test/auto.log
+Echo "  in the parent $parent (GLTron and GLTron.info only):" >>DEV:Test/auto.log
+List $parent PAT=(GLTron#?|data|art|scripts|music) LFORMAT "    %n" >>DEV:Test/auto.log
 
 Echo "=== G: the installed manual in MultiView ===" >>DEV:Test/auto.log
 Run >NIL: SYS:Utilities/MultiView $dest/GLTron.guide

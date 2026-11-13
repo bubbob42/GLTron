@@ -1,12 +1,12 @@
 @database "GLTron.guide"
-@$VER: GLTron.guide 0.6 (13.11.2026)
+@$VER: GLTron.guide 0.7 (13.11.2026)
 @(c) 2026 Marcus Gerards (the Amiga port); GLTron by Andreas Umbach and contributors
 @author Marcus Gerards
 @wordwrap
 
 @node Main "GLTron for AmigaOS"
 
-@{b}GLTron for AmigaOS 0.6@{ub} -- light cycles in 3D, on minigl.library
+@{b}GLTron for AmigaOS 0.7@{ub} -- light cycles in 3D, on minigl.library
 
 GLTron is the light-cycle game: each player rides a cycle that leaves a
 wall of light behind it, and whoever runs into a wall is out. This is
@@ -59,9 +59,11 @@ joystick port.
 @{b}Installing@{ub}
 
 Double-click @{b}Install@{ub} in the GLTron drawer of the archive. The
-Installer asks where GLTron should go (a drawer named GLTron, in Work: if
-there is one), copies the program, its data and this guide, and gives the
-drawer GLTron's icon when it has none of its own. It checks the processor
+Installer asks where GLTron should go (Work: if there is one) and makes a
+drawer named GLTron there, unless one is there already (an older
+installation: its settings are kept). It copies the program, its data and
+this guide into it and gives the drawer GLTron's icon when it has none of
+its own. It checks the processor
 and tells you at the end whether a minigl.library is installed.
 
 To install by hand, copy the contents of the @{b}Files@{ub} drawer, the
@@ -279,6 +281,7 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
+0.7 (13.11.2026)  the Installer makes a drawer GLTron where you choose
 0.6 (13.11.2026)  program and drawer icons by Martin "Mason" Merz
 0.5 (13.11.2026)  Installer, icons and this guide; display sync (no
                   tearing), on the PiStorm too

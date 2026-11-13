@@ -1,6 +1,9 @@
 ; Install -- Commodore/Amiga Installer script for GLTron for AmigaOS
 ; =========================================================================
-; Installs GLTron (GLTron 0.70 for minigl.library) into a drawer of its own:
+; Installs GLTron (GLTron 0.70 for minigl.library) into a drawer of its own,
+; <chosen>/GLTron -- made when it is not there yet, used as it is when it is
+; (an older installation: its settings are kept). The form of Reflector's
+; install/Install: the user chooses the drawer that holds GLTron's drawer.
 ;
 ;   Files/GLTron(.info)       the program
 ;   Files/data, art, scripts, music   the game's data drawers
@@ -49,25 +52,29 @@
 )
 
 ; --- the drawer ------------------------------------------------------------
+; The parent: Work: when it is mounted, else SYS: -- an askdir cannot offer a
+; drawer that is not there. GLTron's drawer is always <parent>/GLTron.
 (set #defbase "SYS:")
 (if (NOT (= (getassign "Work" "av") "")) (set #defbase "Work:"))
-(set #defdest (tackon #defbase "GLTron"))
 (if (= @user-level 0)
-    (set #dest #defdest)
-    (set #dest
+    (set #where #defbase)
+    (set #where
         (askdir
             (prompt "Where should GLTron go?\n"
-                    "Select its drawer (a new one is made if needed).")
-            (help "GLTron keeps its data drawers (data, art, scripts, music) "
-                  "beside the program, and saves its settings there as "
-                  "GLTron.prefs. A drawer of its own is best; an older "
-                  "GLTron's drawer is fine too: its settings are kept.\n\n"
+                    "A drawer 'GLTron' is made in the one you choose.")
+            (help "Choose the drawer that will hold GLTron's drawer: Work:, "
+                  "for example. GLTron keeps its data drawers (data, art, "
+                  "scripts, music) beside the program in that drawer and "
+                  "saves its settings there as GLTron.prefs. When the "
+                  "drawer you choose already holds a GLTron drawer (an "
+                  "older installation), GLTron goes into it and its "
+                  "settings are kept.\n\n"
                   @askdir-help)
-            (default #defdest)
-            (newpath)
+            (default #defbase)
         )
     )
 )
+(set #dest (tackon #where "GLTron"))
 ; whether the drawer has an icon of its own -- asked BEFORE anything is
 ; made: the Installer gives a drawer it creates a default icon (measured on
 ; the PiStorm, 3.2.2), which is no icon of the user's
@@ -104,17 +111,15 @@
 
 ; --- the drawer's icon, when it had none ----------------------------------
 ; GLTron's drawer icon over the default icon the Installer gave the drawer.
-; A drawer that had an icon of its own keeps it; a volume's root (fileonly
-; gives "") has no drawer icon.
-(set #dname (fileonly #dest))
-(if (AND (<> #dname "") (= #hadicon 0))
+; A drawer that had an icon of its own keeps it.
+(if (= #hadicon 0)
     (copyfiles
         (prompt ("Giving the drawer %s its icon." #dest))
         (help "A drawer that has an icon of its own keeps it.\n\n"
               @copyfiles-help)
         (source "Icons/GLTronDrawer.info")
-        (dest (pathonly #dest))
-        (newname (cat #dname ".info"))
+        (dest #where)
+        (newname "GLTron.info")
         (optional "force" "nofail")
     )
 )

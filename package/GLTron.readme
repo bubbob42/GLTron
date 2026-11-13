@@ -87,6 +87,7 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.7  the Installer makes a drawer GLTron in the drawer you choose
 0.6  program and drawer icons by Martin "Mason" Merz
 0.5  Installer, icons and an AmigaGuide manual; display sync (no
      tearing), on the PiStorm too
