@@ -10,17 +10,28 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.4. See "State" below.
+Status: 0.5. See "State" below.
 
 ## Requirements
 
-- AmigaOS 3.x, a 68020 or better **with an FPU** (the build is 68060 code;
-  it also runs on Emu68, which reports a 68040)
+- AmigaOS 3.x, a **68040 or 68060 with FPU** (the build is 68060 code: a
+  68881/68882 lacks some 2,000 of its FPU instructions; it also runs on
+  Emu68, which reports a 68040)
 - `minigl.library` 29.1 (dispatch ABI 5): RadeonGL 0.11 or PiStorm3D
 - Sound: the Amiga's own Paula chip (the default), or AHI (unit 0) for a
   sound card; without either the game runs silent
 - lowlevel.library (optional) for a joystick or CD32 pad in the joystick
   port
+
+## Installing
+
+The release archive `GLTron.lha` holds one drawer, `GLTron`: double-click
+`Install` there. The Installer (AmigaOS 3.2's, V44) checks for a 68040 or
+68060 with FPU, asks for a drawer (`Work:GLTron` by default; a NOVICE is
+asked nothing), copies the program, its data drawers and `GLTron.guide`,
+gives the drawer GLTron's icon when it has none, keeps an older
+installation's `GLTron.prefs`, and says on its closing page whether a
+minigl.library is in LIBS:. `GLTron.guide` is the manual.
 
 ## Running
 
@@ -44,6 +55,19 @@ saved).
 
     gmake            dist/GLTron: the program and its files
     gmake clean
+    gmake release-stage   the release drawer as dist/Release/GLTron
+    gmake release-dist    release/GLTron.lha + release/GLTron.readme (the
+                          committed tree: the archive's Source drawer is
+                          git archive HEAD)
+    gmake release-test    the archive from an uncommitted tree, as a test
+
+The release (`tools/make_release.sh`): the Installer `package/Install`,
+the manual `guide/GLTron.guide`, the icons from `tools/make_icons.py`
+(GLTron's own, rendered from its light cycle; AmigaOS 3.2's Install and
+AmigaGuide icons through `tools/make_install_icon_os32.py` and
+`tools/make_guide_icon.py`), placed by `tools/set_icon_pos.py`; Amiga LhA
+under vamos packs it in parts (`tools/join_lha.py`), checks every member's
+protection bits (`tools/check_lha_bits.py`) and tests it again.
 
 Needs `m68k-amigaos-gcc` (libnix) and, beside this repository, RadeonGL's
 `sdk/minigl-29.1` (the MiniGL 29.1 client SDK) and `sdk/ahi` (AHI's
@@ -103,10 +127,21 @@ check), `T=TimedemoPlayPixAB` compares five of its frames between
 `GLTronRef` and `GLTronNew`. `test/host/crash_prefilter.c` checks the
 crash test's prefilter against GLTron's own intersection code.
 
-`tools/hw/gltron_run.py <tag> [args]` runs it on a real Amiga through
-AmiAgent (files in `Work:GLTron` only).
+    gmake release-stage && gmake autotest T=GLTronInstallRun
 
-## State (0.4, 12 November 2026)
+runs the Installer unattended at NOVICE twice (a fresh drawer without a
+minigl.library; again over it with a `GLTron.prefs` and the library),
+plays the time demo with the INSTALLED program and opens the installed
+guide in MultiView; the Installer's pages and the guide are grabbed
+(`dist/Test/inst-*.ppm`, `guide-*.ppm`). `tools/check_installer.py`
+lints the script.
+
+`tools/hw/gltron_run.py <tag> [args]` runs it on a real Amiga through
+AmiAgent (files in `Work:GLTron` only); `tools/hw/drawer_check.py` puts
+the release drawer and the installed one into RAM:GLT on a real
+Workbench and opens both windows, to see the icon layout.
+
+## State (0.5, 13 November 2026)
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
@@ -144,6 +179,27 @@ and the trails streamed (RadeonGL's static and dynamic arrays
 extensions), Lua's garbage collected every 16th frame, AHI not opened while
 sound is off. *Detail Options > Cycle Detail* "low" or "ugly" makes it
 faster still (simpler cycle and explosion models).
+
+New in 0.5 (the same picture: the time demo and the play benchmark run
+without display sync, so their figures compare with 0.4's):
+
+- **A release drawer**: the Installer (AmigaOS 3.2's, V44; see
+  "Installing"), GlowIcons for the program, its drawer and the manual,
+  placed on one grid, and `GLTron.guide`, the AmigaGuide manual.
+- **Display sync** (Video > Screen Options, `settings.display_sync`; the
+  form of GLQuake for R200's): off, vertical sync (the default: each
+  picture shown once the beam has left it, no tearing), three buffers by
+  panning or by ChangeScreenBuffer (RadeonGL 0.12). A4000D, RadeonGL 0.12:
+  vertical sync costs 0.6% of the time demo and 1.4% of the play
+  benchmark, three buffers by panning 4 to 5%, by ChangeScreenBuffer 24%.
+- On the PiStorm, PiStorm3D 30.0 ignores sync below VideoCore.card 2.0,
+  so with display sync on GLTron presents its frames itself (Doom 64's
+  way): a screen twice as tall, each frame copied into the hidden half and
+  shown at the blank, at the game's own task priority. 56 to 58.5 fps on
+  a 60 Hz output, every frame in sync.
+- The start-up check asks for a 68040 or 68060 with FPU (it let a 68881
+  through, which lacks some 2,000 of the build's FPU instructions).
+- `docs/Concept-DisplaySync-2026-11.md`: the design and every measurement.
 
 New in 0.4 (the same game and picture: the play benchmark's checksum of
 every trail and FS-UAE null card frames compared, timedemo and play
@@ -246,7 +302,8 @@ Known:
 
 Test aids: `GLTronShot=N` writes frame N as a BMP, `GLTronProfile=<file>`
 samples the timedemo for RadeonGL's profiler (`tools/prof_report.py`),
-`GLTronTune=<letters>` switches single changes off for A/B runs
+`GLTronSync=N` sets the display sync for a run (the time demo runs
+without it otherwise), `GLTronTune=<letters>` switches single changes off for A/B runs
 (`amiga/include/gl_compat.h`), `gmake glcheck` builds `GLTronCheck`, which
 names every GL call a library refuses.
 
@@ -256,6 +313,9 @@ names every GL call a library refuses.
 - **Frank Wille**: the Paula sound driver (`amiga/snd_paula.c`, adapted)
   and its audio interrupt (`amiga/snd_int68k_gas.s`, unchanged), from his
   Amiga port of Quake; the interrupt with changes by Matt Hey.
+- The Install and AmigaGuide icons are AmigaOS 3.2's own; the text icon's
+  GlowIcon is from Martin "Mason" Merz's AmigaOS 3.2 icon pack, by his
+  permission. GLTron's icons are rendered from the game's own light cycle.
 
 ## Licence
 

@@ -56,5 +56,8 @@ void Amiga_ProfStop(void);
 
 /* -B: the play benchmark instead of the timedemo (src/game/timedemo.c) */
 extern int amiga_playbench;
+/* -T (and -B): the time demo only -- display sync off for it
+   (amiga/video_amiga.c) */
+extern int amiga_timedemo_only;
 
 #endif /* GLTRON_AMIGA_PORT_H */

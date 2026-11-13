@@ -143,11 +143,12 @@ void parse_args(int argc, const char *argv[]) {
 #ifdef GLTRON_AMIGA
 				/* GLTron for AmigaOS: run the timedemo once, print its fps,
 				   quit (scripts/main.lua) -- for unattended tests */
-				case 'T': scripting_Run("timedemo_only = 1"); break;
+				case 'T': amiga_timedemo_only = 1; scripting_Run("timedemo_only = 1"); break;
 				/* the play benchmark: a round under the game's own rules,
 				   every player the AI (src/game/timedemo.c) */
 				case 'B':
 					amiga_playbench = 1;
+					amiga_timedemo_only = 1;
 					scripting_Run("timedemo_only = 1");
 					break;
 				/* Paula or AHI for this run (Audio > Sound Output keeps the

@@ -19,6 +19,17 @@ void Amiga_VideoPointer(int visible);
 /* mouse moves as deltas (1) or window positions (0) */
 void Amiga_VideoDeltaMouse(int on);
 
+/* panflip_amiga.c: the own present on PiStorm3D below VideoCore.card 2.0
+ * (Doom 64's): a screen twice as tall, the frame copied into the half not
+ * on display, the display panned onto it at the blank */
+int PanFlip_Wanted(void);
+int PanFlip_Open(int w, int h);
+void PanFlip_Close(void);
+struct Window *PanFlip_Window(void);
+int PanFlip_Active(void);
+void PanFlip_Present(int sync);
+void PanFlip_Pointer(int hide);
+
 /* system_amiga.c: keymap.library + timer.device */
 int Amiga_SystemOpen(void);
 void Amiga_SystemClose(void);

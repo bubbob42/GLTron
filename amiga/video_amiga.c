@@ -28,6 +28,7 @@
 #include <proto/exec.h>
 #include <proto/dos.h>
 #include <proto/intuition.h>
+#include <dos/var.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,6 +46,8 @@ static int delta_on;
 static int rgl_static;      /* the library names GL_RGL_static_arrays */
 static int rgl_dynamic;     /* ... and GL_RGL_dynamic_arrays */
 static int rgl_tag;         /* ... and GL_RGL_arrays_tag */
+static int sync_mode = 1;   /* display sync of the open context (SyncMode below) */
+static int panflip;         /* this context presents by itself (panflip_amiga.c) */
 unsigned long amiga_gl_generation;  /* counts the contexts opened */
 int amiga_gl_no_normalize;  /* gl_compat.h: capabilities the library refuses */
 int amiga_gl_no_line_smooth;
@@ -125,6 +128,11 @@ void Amiga_VideoPointer(int visible)
 {
 	if (!ctx_open)
 		return;
+	if (PanFlip_Active()) {     /* the own screen: its window's pointer */
+		PanFlip_Pointer(!visible);
+		ptr_hidden = !visible;
+		return;
+	}
 	if (!visible && !ptr_hidden) {
 		mglSetPointer();        /* MiniGL's empty pointer */
 		ptr_hidden = 1;
@@ -177,7 +185,9 @@ void SystemSwapBuffers(void)
 	if (!ctx_open)
 		return;
 	MaybeShot();
-	mglSwitchDisplay();
+	mglSwitchDisplay();         /* waits for the frame's render */
+	if (PanFlip_Active())
+		PanFlip_Present(sync_mode != 0);
 }
 
 void SystemInitWindow(int x, int y, int w, int h)
@@ -202,11 +212,63 @@ void SystemSetGamma(float red, float green, float blue)
 	(void) blue;
 }
 
+/* GLTron for AmigaOS: display sync (settings.display_sync, Video > Screen
+ * Options; the form of GLQuake for R200's Display sync, gl_vidamiga.c):
+ *   0  two buffers, each shown at once (it may tear)
+ *   1  two buffers, each shown once the beam has left the picture
+ *      (mglEnableSync; RadeonGL 0.7 and later): no tearing (the default)
+ *   2  three buffers, shown by panning a screen three times as tall
+ *   3  three buffers, shown by ChangeScreenBuffer
+ * 2 and 3 with RadeonGL 0.12 and later (the local variable RadeonGLFlip
+ * "pan" / "csb" chooses; it is put back on exit); other libraries take what
+ * they can. The time demo and the play benchmark (-T) run with 0, so their
+ * figures compare; the variable GLTronSync=N sets the mode for a run
+ * (tests). */
+int amiga_timedemo_only;            /* -T (src/input/input.c) */
+static int flip_had = -1;           /* RadeonGLFlip before us: 1 set, 0 not, -1 untouched */
+static char flip_old[16];
+
+static int SyncMode(void)
+{
+	char buf[8];
+	int m;
+
+	if (GetVar((CONST_STRPTR) "GLTronSync", (STRPTR) buf, sizeof(buf), 0) > 0)
+		m = atoi(buf);
+	else if (amiga_timedemo_only)
+		m = 0;
+	else
+		m = isSetting("display_sync") ? getSettingi("display_sync") : 1;
+	return (m < 0 || m > 3) ? 1 : m;
+}
+
+static void SetFlipVar(int csb)
+{
+	if (flip_had < 0)
+		flip_had = (GetVar((CONST_STRPTR) "RadeonGLFlip", (STRPTR) flip_old, sizeof(flip_old),
+		                   GVF_LOCAL_ONLY) > 0) ? 1 : 0;
+	SetVar((CONST_STRPTR) "RadeonGLFlip", (CONST_STRPTR) (csb ? "csb" : "pan"), -1, GVF_LOCAL_ONLY);
+}
+
+static void FlipVarBack(void)
+{
+	if (flip_had == 1)
+		SetVar((CONST_STRPTR) "RadeonGLFlip", (CONST_STRPTR) flip_old, -1, GVF_LOCAL_ONLY);
+	else if (flip_had == 0)
+		DeleteVar((CONST_STRPTR) "RadeonGLFlip", GVF_LOCAL_ONLY);
+	flip_had = -1;
+}
+
 static int TryContext(int w, int h)
 {
 	if (vid_full & SYSTEM_FULLSCREEN) {
+		int numb = (sync_mode >= 2) ? 3 : 2;
+
 		mglChooseWindowMode(GL_FALSE);
 		mglChoosePixelDepth((vid_flags & SYSTEM_32_BIT) ? 32 : 16);
+		if (numb == 3)
+			SetFlipVar(sync_mode == 3);
+		mglChooseNumberOfBuffers(numb);
 	} else {
 		mglChooseWindowMode(GL_TRUE);
 	}
@@ -242,7 +304,16 @@ int SystemCreateWindow(char *name)
 		}
 		mgl_open = 1;
 	}
-	if (!TryContext(vid_w, vid_h)) {
+	sync_mode = SyncMode();
+	/* PiStorm3D below VideoCore.card 2.0 ignores sync and buffers (it draws
+	 * into the screen on display): with display sync on, GLTron presents by
+	 * itself (amiga/panflip_amiga.c) */
+	panflip = 0;
+	if ((vid_full & SYSTEM_FULLSCREEN) && sync_mode != 0 && PanFlip_Wanted()) {
+		mglChooseVertexBufferSize(4096);
+		panflip = PanFlip_Open(vid_w, vid_h);
+	}
+	if (!panflip && !TryContext(vid_w, vid_h)) {
 		int ok = 0;
 
 		if (vid_full & SYSTEM_FULLSCREEN) {
@@ -259,6 +330,7 @@ int SystemCreateWindow(char *name)
 	}
 	ctx_open = 1;
 	amiga_gl_generation++;      /* texture objects of the old context are gone */
+	mglEnableSync(sync_mode == 1 ? GL_TRUE : GL_FALSE);
 	ptr_hidden = 0;
 	{
 		const char *ext = (const char *) glGetString(GL_EXTENSIONS);
@@ -274,13 +346,22 @@ int SystemCreateWindow(char *name)
 		fprintf(stderr, "[video] the library refuses%s%s: skipped\n",
 			amiga_gl_no_normalize ? " GL_NORMALIZE" : "",
 			amiga_gl_no_line_smooth ? " GL_LINE_SMOOTH" : "");
-	fprintf(stderr, "[video] %s, %d x %d %s\n", (const char *) glGetString(GL_RENDERER),
-		vid_w, vid_h, (vid_full & SYSTEM_FULLSCREEN) ? "screen" : "window");
+	fprintf(stderr, "[video] %s, %d x %d %s, display sync %d (%s)\n", (const char *) glGetString(GL_RENDERER),
+		vid_w, vid_h, (vid_full & SYSTEM_FULLSCREEN) ? "screen" : "window", sync_mode,
+		sync_mode == 0 ? "off" : sync_mode == 1 ? "vertical sync" :
+		sync_mode == 2 ? "3 buffers, panning" : "3 buffers, ChangeScreenBuffer");
+	if (PanFlip_Active())
+		fprintf(stderr, "[video] own present: the display panned between two halves at the blank\n");
 
-	/* The library opens its window without IDCMP; it is the input. */
-	in_win = (struct Window *) mglGetInputWindowHandle();
-	if (in_win == NULL)
-		in_win = (struct Window *) mglGetWindowHandle();
+	/* The library opens its window without IDCMP; it is the input (with
+	 * the own present: GLTron's window on its own screen). */
+	if (PanFlip_Active()) {
+		in_win = PanFlip_Window();
+	} else {
+		in_win = (struct Window *) mglGetInputWindowHandle();
+		if (in_win == NULL)
+			in_win = (struct Window *) mglGetWindowHandle();
+	}
 	if (in_win != NULL) {
 		SetIdcmp();
 		ReportMouse(TRUE, in_win);
@@ -309,16 +390,19 @@ void SystemDestroyWindow(int id)
 	if (in_win != NULL)
 		ModifyIDCMP(in_win, 0);
 	in_win = NULL;
-	if (ptr_hidden)
+	if (ptr_hidden && !PanFlip_Active())
 		mglClearPointer();
 	ptr_hidden = 0;
 	mglDeleteContext();
 	ctx_open = 0;
+	/* the own present's screen and bitmap after the context drawing into it */
+	PanFlip_Close();
 }
 
 void Amiga_VideoShutdown(void)
 {
 	SystemDestroyWindow(0);
+	FlipVarBack();
 	if (mgl_open) {
 		MiniGLClose();
 		mgl_open = 0;

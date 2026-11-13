@@ -11,6 +11,9 @@ through AmiAgent, with the minigl.library its LIBS: has.
   GEXP=n     Explosion Detail for the run (0 full, 1 medium, 2 low)
   GLOD=n     Cycle Detail for the run (0 ultra-high, 1 high = default, 2 low, 3 ugly)
   GTUNE=xyz  GLTronTune letters (amiga/include/gl_compat.h): E T L
+  GSYNC=n    GLTronSync for the run: display sync 0 off, 1 vertical sync,
+             2 three buffers panning, 3 three buffers ChangeScreenBuffer
+             (-T runs with 0 otherwise; amiga/video_amiga.c)
   GLIMIT=s   how long to wait for the end (default 600)
   GEXE=name  the program in Work:GLTron (default GLTron; GLTronCheck = gmake glcheck)
   GPROF=1    a PC profile of the timedemo (GLTronProfile) -> build/hw/<tag>.prof;
@@ -154,6 +157,8 @@ def main():
         a.exec_command('Delete >NIL: %s/GLTron.prefs' % DEST, timeout=20)
     if os.environ.get('GTUNE'):
         lines.append('SetEnv GLTronTune %s' % os.environ['GTUNE'])
+    if os.environ.get('GSYNC'):
+        lines.append('SetEnv GLTronSync %s' % os.environ['GSYNC'])
     prof = os.environ.get('GPROF')
     if prof:
         lines.append('SetEnv GLTronProfile %s/%s.prof' % (DEST, tag))
@@ -169,7 +174,8 @@ def main():
               'UnSetEnv GLTronShot',
               'UnSetEnv GLTronProfile',
               'UnSetEnv GLTronProfileLongs',
-              'UnSetEnv GLTronTune']
+              'UnSetEnv GLTronTune',
+              'UnSetEnv GLTronSync']
     if libs_q is not None:
         lines += ['Assign LIBS: %s' % libs_q, 'Avail >NIL: FLUSH']
     if os.environ.get('GLOD') or os.environ.get('GEXP') or os.environ.get('GPREFS'):

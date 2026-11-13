@@ -1,0 +1,52 @@
+; TimedemoSync -- display sync (settings.display_sync, GLTronSync=N for a run):
+; the time demo in each of the four modes on RadeonGL 0.11 and on the 0.12
+; release candidate (DEV:Libs/RC2), frame 200 dumped (sync must change no
+; pixel), the library's summaries (whether it synced, how many buffers).
+; LIMIT 2400
+FailAt 1000
+Wait 12
+Echo "=== machine ===" >DEV:Test/auto.log
+Delete >NIL: DEV:Test/td-#?
+Delete >NIL: DEV:GLTron/GLTron.prefs
+Run >NIL: Execute DEV:Test/RunTimedemoLib old0 200 RadeonGL 0
+Execute DEV:Test/WaitDone DEV:Test/td-old0.done
+Run >NIL: Execute DEV:Test/RunTimedemoLib old1 200 RadeonGL 1
+Execute DEV:Test/WaitDone DEV:Test/td-old1.done
+Run >NIL: Execute DEV:Test/RunTimedemoLib old2 200 RadeonGL 2
+Execute DEV:Test/WaitDone DEV:Test/td-old2.done
+Run >NIL: Execute DEV:Test/RunTimedemoLib old3 200 RadeonGL 3
+Execute DEV:Test/WaitDone DEV:Test/td-old3.done
+Run >NIL: Execute DEV:Test/RunTimedemoLib new0 200 RC2 0
+Execute DEV:Test/WaitDone DEV:Test/td-new0.done
+Run >NIL: Execute DEV:Test/RunTimedemoLib new1 200 RC2 1
+Execute DEV:Test/WaitDone DEV:Test/td-new1.done
+Run >NIL: Execute DEV:Test/RunTimedemoLib new2 200 RC2 2
+Execute DEV:Test/WaitDone DEV:Test/td-new2.done
+Run >NIL: Execute DEV:Test/RunTimedemoLib new3 200 RC2 3
+Execute DEV:Test/WaitDone DEV:Test/td-new3.done
+Echo "=== old0 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-old0.log >>DEV:Test/auto.log
+Type DEV:Test/td-old0-lib.log >>DEV:Test/auto.log
+Echo "=== old1 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-old1.log >>DEV:Test/auto.log
+Type DEV:Test/td-old1-lib.log >>DEV:Test/auto.log
+Echo "=== old2 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-old2.log >>DEV:Test/auto.log
+Type DEV:Test/td-old2-lib.log >>DEV:Test/auto.log
+Echo "=== old3 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-old3.log >>DEV:Test/auto.log
+Type DEV:Test/td-old3-lib.log >>DEV:Test/auto.log
+Echo "=== new0 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-new0.log >>DEV:Test/auto.log
+Type DEV:Test/td-new0-lib.log >>DEV:Test/auto.log
+Echo "=== new1 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-new1.log >>DEV:Test/auto.log
+Type DEV:Test/td-new1-lib.log >>DEV:Test/auto.log
+Echo "=== new2 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-new2.log >>DEV:Test/auto.log
+Type DEV:Test/td-new2-lib.log >>DEV:Test/auto.log
+Echo "=== new3 ===" >>DEV:Test/auto.log
+Type DEV:Test/td-new3.log >>DEV:Test/auto.log
+Type DEV:Test/td-new3-lib.log >>DEV:Test/auto.log
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

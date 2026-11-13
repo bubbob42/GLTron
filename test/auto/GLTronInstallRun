@@ -1,0 +1,112 @@
+; GLTronInstallRun -- GLTron's Installer (the package drawer staged as
+; DEV:Release/GLTron by tools/make_release.sh --stage), unattended at NOVICE,
+; twice, then the installed game and its manual:
+;   A: a fresh drawer, no minigl.library in LIBS: -- GLTron(.info), the data
+;      drawers, GLTron.guide(.info) and the drawer's icon installed; the
+;      closing page says a minigl.library is missing.
+;   T: the INSTALLED GLTron plays the time demo on RadeonGL 0.11's null card
+;      (its data found beside it; the frame rate line).
+;   B: again, over it, with a GLTron.prefs in the drawer and RadeonGL's
+;      library in LIBS: -- the prefs file untouched, the closing page says
+;      the settings are kept and nothing about minigl.library.
+;   G: the installed GLTron.guide in MultiView -- grabbed, then one link
+;      followed and grabbed (a malformed guide shows as plain text, so the
+;      pictures, not MultiView's start, tell).
+; The machine is a 68040 with FPU.
+; WARNING: writes Work:GLTron (or SYS:GLTron) INSIDE THE AUTOTEST HDF;
+; deleted at the end.
+; LIMIT 600
+FailAt 1000
+Wait 8
+Assign >NIL: T: RAM:
+Echo "=== machine ===" >DEV:Test/auto.log
+CPU >>DEV:Test/auto.log
+Set inst SYS:System/Installer
+If NOT EXISTS $inst
+  Set inst SYS:Utilities/Installer
+EndIf
+Version $inst >>DEV:Test/auto.log
+Assign >NIL: Work: EXISTS
+If WARN
+  Set dest SYS:GLTron
+Else
+  Set dest Work:GLTron
+EndIf
+Echo "expected drawer: $dest" >>DEV:Test/auto.log
+If EXISTS $dest
+  Delete >NIL: $dest ALL QUIET
+EndIf
+If EXISTS $dest.info
+  Delete >NIL: $dest.info QUIET
+EndIf
+Echo "minigl.library in LIBS: before A:" >>DEV:Test/auto.log
+Version LIBS:minigl.library >>DEV:Test/auto.log
+Delete >NIL: RAM:InstDone#? DEV:Test/inst-#?.ppm DEV:Test/guide-#?.ppm DEV:Test/inst-td.log QUIET
+Stack 20000
+
+Echo "=== A: first run (NOVICE), a fresh drawer ===" >>DEV:Test/auto.log
+CD DEV:Release/GLTron
+Run >NIL: Execute DEV:Test/InstallClicks RAM:InstDone1 a
+FailAt 100
+$inst SCRIPT DEV:Release/GLTron/Install APPNAME "GLTron" MINUSER NOVICE DEFUSER NOVICE NOPRETEND NOLOG
+Echo "  Installer RC $RC (0 = it reached its own (exit) page)" >>DEV:Test/auto.log
+FailAt 1000
+Echo >RAM:InstDone1 done
+List $dest LFORMAT "  %n %l" >>DEV:Test/auto.log
+List $dest.info LFORMAT "  drawer icon %n %l" >>DEV:Test/auto.log
+List $dest/data $dest/art/default $dest/scripts $dest/music FILES QUICK >RAM:inst-data.txt
+Echo "  data files:" >>DEV:Test/auto.log
+Type RAM:inst-data.txt >>DEV:Test/auto.log
+Version $dest/GLTron >>DEV:Test/auto.log
+
+Echo "=== T: the installed GLTron plays the time demo ===" >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL ADD
+SetEnv RadeonGLLog DEV:Test/inst-td-lib.log
+CD $dest
+$dest/GLTron -T -s >DEV:Test/inst-td.log
+Echo "  GLTron rc=$RC" >>DEV:Test/auto.log
+UnSetEnv RadeonGLLog
+Type DEV:Test/inst-td.log >>DEV:Test/auto.log
+Search DEV:Test/inst-td-lib.log "checker errors" >>DEV:Test/auto.log
+If EXISTS $dest/GLTron.prefs
+  Echo "  the game saved $dest/GLTron.prefs" >>DEV:Test/auto.log
+EndIf
+
+Echo "=== B: second run (NOVICE), over it, prefs there, minigl in LIBS: ===" >>DEV:Test/auto.log
+Echo >$dest/GLTron.prefs "-- a decoy: the Installer must not touch it"
+Version LIBS:minigl.library >>DEV:Test/auto.log
+Wait 4
+CD DEV:Release/GLTron
+Run >NIL: Execute DEV:Test/InstallClicks RAM:InstDone2 b
+FailAt 100
+$inst SCRIPT DEV:Release/GLTron/Install APPNAME "GLTron" MINUSER NOVICE DEFUSER NOVICE NOPRETEND NOLOG
+Echo "  Installer RC $RC (0 = it reached its own (exit) page)" >>DEV:Test/auto.log
+FailAt 1000
+Echo >RAM:InstDone2 done
+List $dest LFORMAT "  %n %l" >>DEV:Test/auto.log
+Echo "  the prefs file now:" >>DEV:Test/auto.log
+Type $dest/GLTron.prefs >>DEV:Test/auto.log
+Assign LIBS: DEV:Libs/RadeonGL REMOVE
+
+Echo "=== G: the installed manual in MultiView ===" >>DEV:Test/auto.log
+Run >NIL: SYS:Utilities/MultiView $dest/GLTron.guide
+Wait 8
+DEV:Test/Grab 0 0 800 600 DEV:Test/guide-main.ppm
+; the first link in the main node is "What you need": TAB moves between
+; the links a guide draws, RETURN follows one
+DEV:Test/InputPoke KEY=66
+Wait 2
+DEV:Test/InputPoke KEY=68
+Wait 4
+DEV:Test/Grab 0 0 800 600 DEV:Test/guide-node.ppm
+Echo "  grabbed guide-main.ppm, guide-node.ppm" >>DEV:Test/auto.log
+
+CD RAM:
+If EXISTS $dest
+  Delete >NIL: $dest ALL QUIET
+EndIf
+If EXISTS $dest.info
+  Delete >NIL: $dest.info QUIET
+EndIf
+Echo "=== done ===" >>DEV:Test/auto.log
+Echo >DEV:Test/AutoDone done

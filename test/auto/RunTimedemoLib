@@ -1,0 +1,24 @@
+.KEY tag/A,frame/A,lib/A,sync/A,args/F
+.BRA {
+.KET }
+; RunTimedemoLib -- RunTimedemo with the minigl.library of DEV:Libs/{lib}
+; (added to LIBS: for this run only) and GLTronSync={sync} (display sync
+; for the run: the time demo runs without it otherwise). Frame {frame}
+; dumped to DEV:Test/td-{tag}-f{frame}.r2d, the library's summary to
+; DEV:Test/td-{tag}-lib.log.
+FailAt 1000
+CD DEV:GLTron
+SetEnv RadeonGLLog DEV:Test/td-{tag}-lib.log
+SetEnv RadeonGLDump {frame}
+SetEnv RadeonGLDumpFile DEV:Test/td-{tag}-f{frame}.r2d
+SetEnv GLTronSync {sync}
+Assign LIBS: DEV:Libs/{lib} ADD
+Version LIBS:minigl.library FULL >DEV:Test/td-{tag}.log
+DEV:GLTron/GLTron -T -s {args} >>DEV:Test/td-{tag}.log
+Echo "GLTron rc=$RC" >>DEV:Test/td-{tag}.log
+Assign LIBS: DEV:Libs/{lib} REMOVE
+UnSetEnv RadeonGLLog
+UnSetEnv RadeonGLDump
+UnSetEnv RadeonGLDumpFile
+UnSetEnv GLTronSync
+Echo >DEV:Test/td-{tag}.done done

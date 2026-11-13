@@ -89,6 +89,11 @@ settings.playMusic = 1
 settings.fxVolume = 0.2
 -- GLTron for AmigaOS: 0 Paula (Frank Wille's driver), 1 AHI
 settings.soundOutput = 0
+-- GLTron for AmigaOS: display sync (Video > Screen Options) -- 0 off,
+-- 1 vertical sync (two buffers, each shown once the beam has left the
+-- picture: no tearing), 2 three buffers by panning, 3 three buffers by
+-- ChangeScreenBuffer (2 and 3: RadeonGL 0.12 and later)
+settings.display_sync = 1
 settings.musicVolume = 0.5
 
 -- keys

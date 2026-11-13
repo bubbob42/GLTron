@@ -1,0 +1,148 @@
+; Install -- Commodore/Amiga Installer script for GLTron for AmigaOS
+; =========================================================================
+; Installs GLTron (GLTron 0.70 for minigl.library) into a drawer of its own:
+;
+;   Files/GLTron(.info)       the program
+;   Files/data, art, scripts, music   the game's data drawers
+;   GLTron.guide(.info)       the manual
+;   Icons/GLTronDrawer.info   the drawer's icon, only when the drawer has none
+;
+; Written for the V44 Installer of AmigaOS 3.2, like GLQuake for R200's and
+; RadeonGL's (whose measured traps apply here too). It runs from the package
+; drawer: every (source ...) path is relative to it. GLTron.prefs, the
+; player's settings, is not in the package: an installation over an older
+; one keeps it. minigl.library is not installed here (RadeonGL and
+; PiStorm3D have archives of their own); the closing page says whether one
+; is there.
+;
+; NOVICE asks nothing: every ask below has a nested-if novice default.
+; WARNING: compare CPUs with (database "cpu" "68060"), the exact form.
+; WARNING: never (exists "Vol:") for a volume that may not be mounted;
+; (getassign "Work" "av") reads the list in memory.
+; WARNING: one substitution per parenthesis pair; join strings with (cat).
+; =========================================================================
+
+(welcome "This will install GLTron for AmigaOS, the light-cycle game "
+         "GLTron 0.70 for minigl.library, into a drawer of its own.\n")
+
+(set #minos 40)
+(set #os (/ (getversion) 65536))
+(if (< #os #minos)
+    (abort ("GLTron requires AmigaOS 3.1 (V%ld) or newer.\n" #minos)
+           ("This system reports Kickstart V%ld.\n" #os))
+)
+
+; --- the CPU and its FPU ---------------------------------------------------
+; The program is 68060 code with some 2,000 FPU instructions a 68881/68882
+; does not have (fsmove, fsadd, fsmul ...): a 68040 or 68060 with FPU. A
+; PiStorm's Emu68 reports a 68040.
+(if (database "fpu" "NOFPU")
+    (abort "GLTron needs a CPU with a floating-point unit (FPU).\n\n"
+           "This system has none. GLTron runs on a 68040 or 68060 with FPU.")
+)
+(set #cpuok 0)
+(if (database "cpu" "68040") (set #cpuok 1))
+(if (database "cpu" "68060") (set #cpuok 1))
+(if (= #cpuok 0)
+    (abort "GLTron needs a 68040 or 68060 with FPU.\n\n"
+           "This system has a slower processor.")
+)
+
+; --- the drawer ------------------------------------------------------------
+(set #defbase "SYS:")
+(if (NOT (= (getassign "Work" "av") "")) (set #defbase "Work:"))
+(set #defdest (tackon #defbase "GLTron"))
+(if (= @user-level 0)
+    (set #dest #defdest)
+    (set #dest
+        (askdir
+            (prompt "Where should GLTron go?\n"
+                    "Select its drawer (a new one is made if needed).")
+            (help "GLTron keeps its data drawers (data, art, scripts, music) "
+                  "beside the program, and saves its settings there as "
+                  "GLTron.prefs. A drawer of its own is best; an older "
+                  "GLTron's drawer is fine too: its settings are kept.\n\n"
+                  @askdir-help)
+            (default #defdest)
+            (newpath)
+        )
+    )
+)
+; whether the drawer has an icon of its own -- asked BEFORE anything is
+; made: the Installer gives a drawer it creates a default icon (measured on
+; the PiStorm, 3.2.2), which is no icon of the user's
+(set #hadicon (exists (cat #dest ".info") (noreq)))
+(set #hadprefs (exists (tackon #dest "GLTron.prefs") (noreq)))
+(if (<> (exists #dest (noreq)) 2)
+    (makedir #dest
+        (prompt ("Creating the drawer\n%s" #dest))
+        (help @makedir-help)
+    )
+)
+(set @default-dest #dest)
+
+; --- the files -------------------------------------------------------------
+(copyfiles
+    (prompt "Copying GLTron and its data drawers (data, art, scripts, music).")
+    (help "The program and the game's data. GLTron finds its data drawers "
+          "beside the program.\n\n"
+          @copyfiles-help)
+    (source "Files")
+    (dest #dest)
+    (all)
+    (infos)
+    (optional "force")
+)
+(copyfiles
+    (prompt "Copying the manual, GLTron.guide.")
+    (help @copyfiles-help)
+    (source "GLTron.guide")
+    (dest #dest)
+    (infos)
+    (optional "force")
+)
+
+; --- the drawer's icon, when it had none ----------------------------------
+; GLTron's drawer icon over the default icon the Installer gave the drawer.
+; A drawer that had an icon of its own keeps it; a volume's root (fileonly
+; gives "") has no drawer icon.
+(set #dname (fileonly #dest))
+(if (AND (<> #dname "") (= #hadicon 0))
+    (copyfiles
+        (prompt ("Giving the drawer %s its icon." #dest))
+        (help "A drawer that has an icon of its own keeps it.\n\n"
+              @copyfiles-help)
+        (source "Icons/GLTronDrawer.info")
+        (dest (pathonly #dest))
+        (newname (cat #dname ".info"))
+        (optional "force" "nofail")
+    )
+)
+
+; --- minigl.library --------------------------------------------------------
+; GLTron needs minigl.library 29.1 (dispatch ABI 5): RadeonGL 0.11 or later,
+; or PiStorm3D 30.0. (getversion) of a library file: version << 16 | revision.
+(set #mgl (exists "LIBS:minigl.library" (noreq)))
+(set #mglver 0)
+(if (= #mgl 1) (set #mglver (/ (getversion "LIBS:minigl.library") 65536)))
+
+; --- done ------------------------------------------------------------------
+(complete 100)
+(set #closing
+    (cat ("GLTron is in\n%s\n\n" #dest)
+         "Double-click GLTron there to play; GLTron.guide is the manual."))
+(if (= #mgl 0)
+    (set #closing
+        (cat #closing
+             "\n\nThere is no minigl.library in LIBS: yet. GLTron needs one: "
+             "RadeonGL (driver/video/RadeonGL) for a Radeon 8500 to 9250, or "
+             "PiStorm3D on a PiStorm.")))
+(if (AND (= #mgl 1) (< #mglver 29))
+    (set #closing
+        (cat #closing
+             ("\n\nLIBS:minigl.library is version %ld; GLTron needs 29.1 " #mglver)
+             "or later (RadeonGL, or PiStorm3D on a PiStorm).")))
+(if (= #hadprefs 1)
+    (set #closing
+        (cat #closing "\n\nYour settings (GLTron.prefs) are kept.")))
+(exit #closing)

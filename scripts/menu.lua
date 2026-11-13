@@ -397,6 +397,15 @@ Menu = {
       read = function() return settings.windowMode; end,
       store = function(value) settings.windowMode = value; c_video_restart(); end
    },
+   -- GLTron for AmigaOS: display sync, the screen opened again
+   -- (amiga/video_amiga.c; 3 buffers: RadeonGL 0.12 and later)
+   DisplaySync = {
+      type = MenuC.type.list, caption = "Display sync",
+      labels = { "off", "vertical sync", "3 buffers, panning", "3 buffers, flip" },
+      values = { 0, 1, 2, 3 },
+      read = function() return settings.display_sync; end,
+      store = function(value) settings.display_sync = value; c_video_restart(); end
+   },
 
 	 TimeDemo = {
 			type = MenuC.type.action, caption = "Time Demo",
@@ -584,7 +593,7 @@ Menu.DetailsMenu.items = {
 }
 Menu.ScreenMenu.items = {
    "_320x240", "_512x384", "_640x480", "_800x600", "_1024x768", "_1280x1024",
-   "_1600x1200", "WindowMode"
+   "_1600x1200", "WindowMode", "DisplaySync"
 }
 
 Menu.AudioMenu.items = { "Music", "FX", "SoundOutput", "Music_Volume", "FX_Volume", "Song" }

@@ -1,0 +1,288 @@
+@database "GLTron.guide"
+@$VER: GLTron.guide 0.5 (13.11.2026)
+@(c) 2026 Marcus Gerards (the Amiga port); GLTron by Andreas Umbach and contributors
+@author Marcus Gerards
+@wordwrap
+
+@node Main "GLTron for AmigaOS"
+
+@{b}GLTron for AmigaOS 0.5@{ub} -- light cycles in 3D, on minigl.library
+
+GLTron is the light-cycle game: each player rides a cycle that leaves a
+wall of light behind it, and whoever runs into a wall is out. This is
+GLTron 0.70 by Andreas Umbach and contributors, ported to AmigaOS 3.x.
+The game, its scripts, models, art and music are GLTron's own; the Amiga
+port draws through minigl.library, so the same program runs with RadeonGL
+on a Radeon 9200 (R200) and with PiStorm3D on a PiStorm.
+
+    @{" What you need                         " link Requirements}
+    @{" Installing                            " link Installing}
+    @{" Playing                               " link Playing}
+    @{" Keys                                  " link Keys}
+    @{" The menus                             " link Menus}
+    @{" Starting it from a Shell              " link Shell}
+    @{" Speed                                 " link Speed}
+    @{" Known limits                          " link Limits}
+    @{" Credits and licence                   " link Credits}
+    @{" History                               " link History}
+@endnode
+
+@node Requirements "What you need"
+@toc Main
+@next Installing
+
+@{b}What you need@{ub}
+
+@{b}AmigaOS 3.x@{ub} and a @{b}68040 or 68060 with FPU@{ub}. The program is
+68060 code; it runs on a 68040 too, and on a PiStorm's Emu68.
+
+@{b}minigl.library 29.1@{ub} (dispatch ABI 5) in LIBS: -- one of:
+
+  @{b}RadeonGL@{ub} 0.11 or later, for an ATI Radeon 8500 to 9250 (R200)
+  behind a PCI bridge (Mediator, Prometheus, G-REX). RadeonGL 0.12 draws
+  the Recognizer's outline as lines, as GLTron means it.
+
+  @{b}PiStorm3D@{ub} 30.0, the PiStorm's library for its VideoCore.
+
+@{b}Sound@{ub}: the Amiga's own Paula chip (the default), or AHI (unit 0) for a
+sound card. Without either the game runs silent.
+
+@{b}lowlevel.library@{ub} (optional) for a joystick or CD32 pad in the
+joystick port.
+@endnode
+
+@node Installing "Installing"
+@toc Main
+@prev Requirements
+@next Playing
+
+@{b}Installing@{ub}
+
+Double-click @{b}Install@{ub} in the GLTron drawer of the archive. The
+Installer asks where GLTron should go (a drawer named GLTron, in Work: if
+there is one), copies the program, its data and this guide, and gives the
+drawer GLTron's icon when it has none of its own. It checks the processor
+and tells you at the end whether a minigl.library is installed.
+
+To install by hand, copy the contents of the @{b}Files@{ub} drawer, the
+guide and its icon into a drawer of your choice: GLTron finds its data
+drawers (data, art, scripts, music) beside the program.
+
+The settings are saved as @{b}GLTron.prefs@{ub} in the program's drawer
+(F5 in the game, or when you leave it). An installation over an older one
+keeps them.
+@endnode
+
+@node Playing "Playing"
+@toc Main
+@prev Installing
+@next Keys
+
+@{b}Playing@{ub}
+
+Double-click @{b}GLTron@{ub}. It opens a 640 x 480 screen of its own and
+shows the menu; @{b}Start Game@{ub} starts a round. Player 1 is you, the
+three others are driven by the computer.
+
+Your cycle moves on by itself; you can only turn left or right, by 90
+degrees. Every cycle leaves a wall of light behind it. Ride into any wall
+-- yours, another's, or the arena's edge -- and you are out. The last
+cycle riding wins the round. The booster makes you faster for a while
+and fills up again when it is not used.
+
+Glance left and right turn the camera, not the cycle: a look to the side
+before you turn. F10 changes the camera (behind the cycle, above it, ...).
+
+When you are out, the computer players finish the round on their own,
+faster (Game Rules > Fast finish).
+
+Esc leaves the round for the menu, the space bar pauses it.
+@endnode
+
+@node Keys "Keys"
+@toc Main
+@prev Playing
+@next Menus
+
+@{b}Keys@{ub}
+
+                Turn left  Turn right  Glance l/r   Booster
+    Player 1    A          S           Q / W        D
+    Player 2    J          K           U / I        L
+    Player 3    Cursor <   Cursor >    Del / End    Cursor down
+    Player 4    Keypad 4   Keypad 6    Keypad 7/9   Keypad 5
+
+Configure Players > Configure Keys sets them as you like; a joystick in
+the joystick port works through lowlevel.library (Configure Joystick).
+
+    Space       pause
+    Esc         the menu (Esc there: back to the round, paused)
+    F1 to F4    the views on the screen (one, two or four)
+    F5          save the settings now
+    F10         the next camera
+    F11, F12    a screenshot (a BMP file in GLTron's drawer)
+    Ctrl-C      quit (the settings are saved)
+@endnode
+
+@node Menus "The menus"
+@toc Main
+@prev Keys
+@next Shell
+
+@{b}The menus@{ub}
+
+Cursor up and down choose, Return changes or opens, Esc goes back.
+
+@{b}Game@{ub}: Start Game; @{b}Game Rules@{ub} (game type, speed, bot skill,
+arena size, erase dead players, fast finish); @{b}Play Settings@{ub}
+(camera, views, the 2D map); @{b}Configure Players@{ub} (each player human,
+computer or none; keys; joystick).
+
+@{b}Video@{ub}: @{b}Texture Options@{ub}; @{b}Detail Options@{ub} -- the
+ones that matter on an Amiga:
+
+  @{b}Cycle Detail@{ub}: the cycle models (ultra-high, high, low, ugly);
+  "low" and "ugly" are faster.
+
+  @{b}Explosion Detail@{ub} (full, medium, low): the explosion's fragments
+  from a simpler model; "low" is much faster when a cycle crashes.
+
+  @{b}Shadow Type@{ub}, @{b}FPS counter@{ub}, @{b}AI status@{ub}, @{b}Scores@{ub}.
+
+  @{b}Screen Options@{ub}: the screen size (320 x 240 to 1600 x 1200, as
+  far as the card offers it), Windowed (on the Workbench screen), and
+  @{b}Display sync@{ub} -- how a finished picture is shown:
+
+    off               at once: the fastest, but a turn may show a tear
+                      line (the top of the old picture over the new)
+    vertical sync     once the beam has left the picture: no tearing
+                      (the default; it waits for the beam a little)
+    3 buffers, pan    three pictures in turn, switched in the blank:
+    3 buffers, flip   no tearing (RadeonGL 0.12 and later)
+
+  On a Radeon, vertical sync costs about one frame in a hundred and is
+  the best choice; panning costs a few percent more, flip a quarter of
+  the speed. On a PiStorm, any of the three makes GLTron show its
+  frames by panning its own screen at the blank (60 frames a second on a
+  60 Hz display, no tearing); "off" lets PiStorm3D draw straight into the
+  screen on display. The screen opens again when it changes. The time
+  demo always runs without it, so its frame rates compare.
+
+@{b}Audio@{ub}: the volumes, and @{b}Sound Output@{ub} -- Paula (the
+Amiga's own chip, the default) or AHI; it changes at once.
+
+@{b}Time Demo@{ub}: a round played by the computer, drawn as fast as the
+machine can, and its frame rate.
+@endnode
+
+@node Shell "Starting it from a Shell"
+@toc Main
+@prev Menus
+@next Speed
+
+@{b}Starting it from a Shell@{ub}
+
+    GLTron            the game
+    GLTron -i         in a window on the Workbench screen
+    GLTron -1 / -3    at 320 x 240 / 640 x 480 (-2, -4 to -7: the others)
+    GLTron -s         no sound
+    GLTron -P / -A    sound through Paula / AHI for this run only
+    GLTron -T         the time demo once, its frame rate, then quit
+    GLTron -T -B      the play benchmark once instead (below)
+
+The @{b}play benchmark@{ub} plays one round under the game's own rules --
+arena 720, speed 8.5, the camera behind the cycle -- with all four
+cycles driven by the computer from a fixed seed, so every run plays the
+same round. It prints the frame rate, how long each cycle's wall grew
+and a checksum of every wall: the same checksum means the same game.
+@endnode
+
+@node Speed "Speed"
+@toc Main
+@prev Shell
+@next Limits
+
+@{b}Speed@{ub}
+
+Time demo, 640 x 480, default detail, sound off:
+
+    A4000D, 68060/50, Radeon 9200
+      RadeonGL 0.11           23.3 frames a second
+      RadeonGL 0.12 (rc)      25.2
+    A1200, PiStorm CM4 (Emu68)
+      PiStorm3D 30.0         111.8
+
+The play benchmark (a real round, the camera behind the cycle) runs at
+27.6 frames a second on the A4000D with RadeonGL 0.11.
+
+The first build of this port ran at 1.7 frames a second on the A4000D.
+It draws the same picture with far less work: the cycles and their
+shadows are kept on the card, the explosion's fragments outside the view
+are not sent, the computer players and the crash test skip the walls
+that cannot matter -- each change checked to leave the game and the
+picture exactly as before.
+@endnode
+
+@node Limits "Known limits"
+@toc Main
+@prev Speed
+@next Credits
+
+@{b}Known limits@{ub}
+
+@{b}Music@{ub} (GLTron's module) is not played yet; the sound effects are.
+
+@{b}RadeonGL 0.11@{ub} draws the Recognizer's outline filled: a solid red
+block where GLTron shows a black body under a red wireframe. RadeonGL
+0.12 draws it right.
+
+@{b}PiStorm3D 30.0@{ub} refuses GL_NORMALIZE and GL_LINE_SMOOTH (GLTron
+leaves them out there), ignores two-sided lighting and outlines quads
+with their diagonals.
+
+There is no stencil buffer: GLTron's own fallback draws the shadows
+without one.
+@endnode
+
+@node Credits "Credits and licence"
+@toc Main
+@prev Limits
+@next History
+
+@{b}Credits and licence@{ub}
+
+@{b}GLTron@{ub} by Andreas Umbach and contributors (www.gltron.org).
+
+@{b}Frank Wille@{ub}: the Paula sound driver and its audio interrupt, from
+his Amiga port of Quake; the interrupt with changes by @{b}Matt Hey@{ub}.
+
+The Install and AmigaGuide icons are AmigaOS 3.2's own, and the text
+icon's GlowIcon is from Martin "Mason" Merz's AmigaOS 3.2 icon pack, by
+his permission. The GLTron icons are rendered from the game's own light
+cycle.
+
+GLTron and this port are under the @{b}GNU General Public License@{ub},
+version 2 or later (COPYING); the complete source is in the archive's
+Source drawer. Lua 5.0 is under its own MIT-style licence, stb_image is
+public domain or MIT.
+
+@{b}Made with AI@{ub}: this port was made with the help of AI. Claude, an
+AI model by Anthropic, wrote the Amiga layer, the changes, the tests and
+this documentation.
+
+The Amiga port: Marcus Gerards.
+@endnode
+
+@node History "History"
+@toc Main
+@prev Credits
+
+@{b}History@{ub}
+
+0.5 (13.11.2026)  Installer, icons and this guide; display sync (no
+                  tearing), on the PiStorm too
+0.4 (13.11.2026)  a play benchmark; real play 4.4% faster on an A4000D
+0.3 (12.11.2026)  shadows kept on the card; 11% faster on an A4000D
+0.2 (12.11.2026)  twice as fast on an A4000D; sound straight to Paula
+0.1 (11.11.2026)  GLTron 0.70 on minigl.library 29.1
+@endnode

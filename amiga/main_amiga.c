@@ -1,7 +1,10 @@
 /*
  * main_amiga.c -- GLTron for AmigaOS: the program's entry.
  *
- * - Refuses a machine without an FPU (the build is -m68881).
+ * - Refuses a machine without a 68040/68060 FPU: the build is 68060 code
+ *   and holds some 2,000 FPU instructions a 68881/68882 does not have
+ *   (fsmove, fsadd, fsmul ...; RadeonGL's tools/check_fpu881.py) -- the
+ *   first would be a Guru 8000000B on a 68020/68030 with an FPU.
  * - Runs the game (src/gltron.c's main, compiled as gltron_main) on a
  *   stack of its own: libnix ignores __stack, and Lua plus GLTron's
  *   recursion need far more than a shell's default 4 KB. The pattern is
@@ -34,9 +37,6 @@
 
 #define GLTRON_STACK 0x80000UL      /* 512 KB */
 
-#ifndef AFF_68881
-#define AFF_68881 (1L << 4)
-#endif
 #ifndef AFF_FPU40
 #define AFF_FPU40 (1L << 6)
 #endif
@@ -119,8 +119,8 @@ int main(int argc, char *argv[])
 	struct Task *me;
 	int rc;
 
-	if (!(SysBase->AttnFlags & (AFF_68881 | AFF_FPU40))) {
-		printf("GLTron needs a 68020 or better with an FPU.\n");
+	if (!(SysBase->AttnFlags & AFF_FPU40)) {
+		printf("GLTron needs a 68040 or 68060 with an FPU.\n");
 		return 20;
 	}
 	CNumbers();

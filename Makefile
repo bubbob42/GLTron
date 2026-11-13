@@ -79,7 +79,7 @@ GAME_SRC := src/gltron.c \
 
 AMIGA_SRC := $(addprefix amiga/,main_amiga.c system_amiga.c video_amiga.c joy_amiga.c \
               directory_amiga.c init_amiga.c audio_amiga.c snd_paula.c stb_image_impl.c \
-              prof_amiga.c)
+              prof_amiga.c panflip_amiga.c)
 
 # Frank Wille's Paula audio interrupt (from Amiga GLQuake, unchanged)
 AMIGA_ASM := amiga/snd_int68k_gas.s
@@ -87,6 +87,9 @@ AMIGA_ASM := amiga/snd_int68k_gas.s
 SRCS     := $(LUA_SRC) $(NEBU_SRC) $(GAME_SRC) $(AMIGA_SRC)
 # RadeonGL's PC sampler (GLTronProfile=<file>, amiga/prof_amiga.c)
 RGL_DIR  ?= ../RadeonGL
+# cybergraphics.library's headers (RadeonGL's copy): the own present's pixel
+# format (amiga/panflip_amiga.c, Doom 64's)
+$(OBJDIR)/amiga/panflip_amiga.o: CFLAGS += -I$(RGL_DIR)/sdk/cgx/include
 PCPROF_O := $(OBJDIR)/rgl/pcprof.o
 OBJS     := $(addprefix $(OBJDIR)/,$(SRCS:.c=.o) $(AMIGA_ASM:.s=.o)) $(PCPROF_O)
 DEPS     := $(OBJS:.o=.d)
@@ -167,8 +170,22 @@ autotest: all $(AUTOTEST_CONFIG)
 	@test -f fsuae/local/autotest-System-040.hdf || { echo "no fsuae/local/autotest-System-040.hdf (copy RadeonGL's)"; exit 2; }
 	@test -f dist/Libs/RadeonGL/minigl.library || { echo "no dist/Libs/RadeonGL/minigl.library (RadeonGL 0.11)"; exit 2; }
 	@mkdir -p dist/Test
-	cp test/auto/RunTimedemo test/auto/RunTimedemoExe test/auto/RunTimedemoSnd test/auto/RunCensus test/auto/WaitDone dist/Test/
+	cp test/auto/RunTimedemo test/auto/RunTimedemoExe test/auto/RunTimedemoSnd test/auto/RunCensus test/auto/WaitDone test/auto/InstallClicks test/auto/RunTimedemoLib dist/Test/
+	@for t in Grab InputPoke; do test -f dist/Test/$$t || cp ../RadeonGL/dist/Test/$$t dist/Test/; done
 	tools/autotest.sh $(AUTOTEST_CONFIG) $(T)
+
+# --- the binary release (tools/make_release.sh) -------------------------------
+# release-stage: the package drawer as dist/Release/GLTron (DEV:Release/GLTron
+# in FS-UAE: gmake autotest T=GLTronInstallRun); release-dist: release/GLTron.lha
+# and release/GLTron.readme from the COMMITTED tree. The version is set by hand
+# in amiga/include/gltron_version.h (no bumprev here).
+.PHONY: release-stage release-dist release-test
+release-stage:
+	sh tools/make_release.sh --stage
+release-dist:
+	sh tools/make_release.sh
+release-test:
+	sh tools/make_release.sh --test-archive
 
 # --- test programs (dist/Test) ------------------------------------------------
 # LitColor: lit geometry's colour, the ways GLTron asks for it (two-sided
