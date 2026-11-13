@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""make_icons.py -- GLTron for AmigaOS's own icons, rendered from the game's
-light cycle (data/lightcycle-high.obj, GLTron 0.70's model, GPL like the rest).
+"""make_icons.py -- GLTron for AmigaOS's generated icons.
 
-  icons/GLTron.info        the program: a blue cycle and its light wall
-  icons/GLTronDrawer.info  the drawer: the cycle on a piece of the arena's
-                           floor (its grid), the wall behind it
   icons/text.info          a plain-text document (COPYING): the stock
                            document icon + Mason's readme GlowIcon
 
-Each is a dual icon: a classic image in the four stock Workbench pens (0 grey
+The program and drawer icons (icons/GLTron.info, icons/GLTronDrawer.info)
+are Martin "Mason" Merz's, drawn for GLTron (delivered 2026-11-13), cut to
+their artwork by tools/icon_crop.py; this script does not touch them.
+
+  --cycle OUTDIR           also renders the light-cycle icons that 0.5 had
+                           before Mason's, from the game's light cycle
+                           (data/lightcycle-high.obj, GLTron 0.70's model),
+                           into OUTDIR (GLTron.info, GLTronDrawer.info)
+
+Each light-cycle icon is a dual icon: a classic image in the four stock Workbench pens (0 grey
 as nothing, 1 black, 2 white, 3 blue; pixels twice as tall as wide, as on a
 640 x 256 screen) and a GlowIcon appended at the classic structure's exact
 end (tools/merge_glowicon.py's rule: no pad byte), both cut to their artwork
@@ -21,7 +26,7 @@ player's colour from scripts/artpack.lua, a little brighter so it carries at
 icon size), one light from the upper left, orthographic, 4 x 4 samples per
 pixel. Pure standard library; previews go to build/icons/*.png.
 
-    python3 -I tools/make_icons.py
+    python3 -I tools/make_icons.py [--cycle OUTDIR]
 """
 import math
 import os
@@ -389,21 +394,34 @@ def text_icon(path):
     os.remove(tmp)
 
 
-def main():
+def cycle_icons(dest):
+    """The light-cycle icons (0.5 before Mason's) into dest -- never icons/."""
     out = os.path.join(ROOT, "build", "icons")
     os.makedirs(out, exist_ok=True)
-    os.makedirs(os.path.join(ROOT, "icons"), exist_ok=True)
+    os.makedirs(dest, exist_ok=True)
     light = (-0.55, -0.45, 0.75)
     view = View(az=120, el=16)               # driving to the right, the wall behind
     img = raster(cycle_scene(False, 5.5), view, 54, 30, light)
-    n = write_dual(os.path.join(ROOT, "icons", "GLTron.info"), img, 54, 16, amiga_icon.WBTOOL,
+    n = write_dual(os.path.join(dest, "GLTron.info"), img, 54, 16, amiga_icon.WBTOOL,
                    os.path.join(out, "GLTron"), stack=32768)
-    print("icons/GLTron.info", n, "bytes")
+    print(os.path.join(dest, "GLTron.info"), n, "bytes")
     view = View(az=125, el=26)
     img = raster(cycle_scene(True, 6.0), view, 50, 40, light)
-    n = write_dual(os.path.join(ROOT, "icons", "GLTronDrawer.info"), img, 50, 21, amiga_icon.WBDRAWER,
+    n = write_dual(os.path.join(dest, "GLTronDrawer.info"), img, 50, 21, amiga_icon.WBDRAWER,
                    os.path.join(out, "GLTronDrawer"))
-    print("icons/GLTronDrawer.info", n, "bytes")
+    print(os.path.join(dest, "GLTronDrawer.info"), n, "bytes")
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--cycle"] and len(args) == 2:
+        dest = os.path.abspath(args[1])
+        if dest == os.path.join(ROOT, "icons"):
+            sys.exit("make_icons: --cycle must not write into icons/ (Mason's icons live there)")
+        cycle_icons(dest)
+    elif args:
+        sys.exit("usage: make_icons.py [--cycle OUTDIR]")
+    os.makedirs(os.path.join(ROOT, "icons"), exist_ok=True)
     text_icon(os.path.join(ROOT, "icons", "text.info"))
 
 

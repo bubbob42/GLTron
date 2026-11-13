@@ -10,7 +10,7 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.5. See "State" below.
+Status: 0.6. See "State" below.
 
 ## Requirements
 
@@ -62,10 +62,10 @@ saved).
     gmake release-test    the archive from an uncommitted tree, as a test
 
 The release (`tools/make_release.sh`): the Installer `package/Install`,
-the manual `guide/GLTron.guide`, the icons from `tools/make_icons.py`
-(GLTron's own, rendered from its light cycle; AmigaOS 3.2's Install and
-AmigaGuide icons through `tools/make_install_icon_os32.py` and
-`tools/make_guide_icon.py`), placed by `tools/set_icon_pos.py`; Amiga LhA
+the manual `guide/GLTron.guide`, the icons (GLTron's program and drawer
+icons by Mason, `icons/`; the text icon from `tools/make_icons.py`;
+AmigaOS 3.2's Install and AmigaGuide icons through
+`tools/make_install_icon_os32.py` and `tools/make_guide_icon.py`), placed by `tools/set_icon_pos.py`; Amiga LhA
 under vamos packs it in parts (`tools/join_lha.py`), checks every member's
 protection bits (`tools/check_lha_bits.py`) and tests it again.
 
@@ -141,7 +141,7 @@ AmiAgent (files in `Work:GLTron` only); `tools/hw/drawer_check.py` puts
 the release drawer and the installed one into RAM:GLT on a real
 Workbench and opens both windows, to see the icon layout.
 
-## State (0.5, 13 November 2026)
+## State (0.6, 13 November 2026)
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
@@ -179,6 +179,10 @@ and the trails streamed (RadeonGL's static and dynamic arrays
 extensions), Lua's garbage collected every 16th frame, AHI not opened while
 sound is off. *Detail Options > Cycle Detail* "low" or "ugly" makes it
 faster still (simpler cycle and explosion models).
+
+New in 0.6: GLTron's program and drawer icons, drawn for the port by
+Martin "Mason" Merz (they replace 0.5's icons rendered from the light
+cycle; `tools/make_icons.py --cycle DIR` still makes those).
 
 New in 0.5 (the same picture: the time demo and the play benchmark run
 without display sync, so their figures compare with 0.4's):
@@ -313,9 +317,10 @@ names every GL call a library refuses.
 - **Frank Wille**: the Paula sound driver (`amiga/snd_paula.c`, adapted)
   and its audio interrupt (`amiga/snd_int68k_gas.s`, unchanged), from his
   Amiga port of Quake; the interrupt with changes by Matt Hey.
-- The Install and AmigaGuide icons are AmigaOS 3.2's own; the text icon's
-  GlowIcon is from Martin "Mason" Merz's AmigaOS 3.2 icon pack, by his
-  permission. GLTron's icons are rendered from the game's own light cycle.
+- **Martin "Mason" Merz**: the GLTron program and drawer icons, drawn for
+  this port (`icons/GLTron.info`, `icons/GLTronDrawer.info`). The Install
+  and AmigaGuide icons are AmigaOS 3.2's own (his artwork too); the text
+  icon's GlowIcon is from his AmigaOS 3.2 icon pack, by his permission.
 
 ## Licence
 

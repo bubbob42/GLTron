@@ -73,7 +73,7 @@ P="python3 -I tools/set_icon_pos.py"
 $P "$D/Install.info"        --center-x  72 23     # glow 45 x 45
 $P "$D/GLTron.guide.info"   --center-x 184 26     # glow 38 x 42
 $P "$D/COPYING.info"        --center-x 316 26     # glow 38 x 42
-$P "$F/GLTron.info"         --center-x  72 44     # glow 54 x 24
+$P "$F/GLTron.info"         --center-x  72 39     # glow 46 x 29 (Mason's)
 $P "$STAGE/GLTron.info"     --no-pos --window  80 40 430 142 --show-icons
 $P "$D/Icons/GLTronDrawer.info" --no-pos --window 120 70 274 142 --show-icons
 
