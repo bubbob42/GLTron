@@ -2,9 +2,11 @@
 .BRA {
 .KET }
 ; RunMenuRestart -- the user's crash path (2026-11-13, Guru 80000003 in 0.7):
-; GLTron in its menu, then keys as a player presses them -- Video > Detail
-; Options > Shadow Type, Return: the screen opened again from inside the
-; key's callback -- then two more keys (read from the NEW window) and out
+; GLTron in its menu, then keys as a player presses them -- Video > Screen
+; Options > Display sync (Up from the first item wraps round to it), Return:
+; the value cycles and the screen is opened again from inside the key's
+; callback (since 0.9 Shadow Type keeps the screen, so it no longer
+; triggers the restart) -- then two more keys (read from the NEW window) and out
 ; through the menu's Quit: Escape twice (each parent starts on its first
 ; item), Up (the root menu wraps round to Quit), Return. Raw keys: 77 down,
 ; 76 up, 68 return, 69 escape.
@@ -20,19 +22,11 @@ DEV:Test/InputPoke KEY=68
 Wait 3
 DEV:Test/InputPoke KEY=77
 Wait 2
+DEV:Test/InputPoke KEY=77
+Wait 2
 DEV:Test/InputPoke KEY=68
 Wait 3
-DEV:Test/InputPoke KEY=77
-Wait 2
-DEV:Test/InputPoke KEY=77
-Wait 2
-DEV:Test/InputPoke KEY=77
-Wait 2
-DEV:Test/InputPoke KEY=77
-Wait 2
-DEV:Test/InputPoke KEY=77
-Wait 2
-DEV:Test/InputPoke KEY=77
+DEV:Test/InputPoke KEY=76
 Wait 2
 DEV:Test/Grab 0 0 640 480 DEV:Test/mr-{tag}-1.ppm
 DEV:Test/InputPoke KEY=68

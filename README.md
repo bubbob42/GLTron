@@ -10,7 +10,7 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.8. See "State" below.
+Status: 0.9. See "State" below.
 
 ## Requirements
 
@@ -144,7 +144,7 @@ AmiAgent (files in `Work:GLTron` only); `tools/hw/drawer_check.py` puts
 the release drawer and the installed one into RAM:GLT on a real
 Workbench and opens both windows, to see the icon layout.
 
-## State (0.8, 14 November 2026)
+## State (0.9, 14 November 2026)
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
@@ -188,6 +188,15 @@ New in 0.7: the Installer makes a drawer `GLTron` in the drawer you choose
 it goes into it and keeps the settings) -- Reflector's form. Before, the
 drawer chosen was the installation itself, so choosing Work: put GLTron's
 files straight into Work:.
+
+New in 0.9: a screen restart that would open the same screen again keeps
+the screen (Shadow Type: no minigl.library has a stencil buffer). On the
+PiStorm every new screen of GLTron's own present costs memory PiStorm3D
+30.0 never gives back -- after about five, drawing collapses (MEASURED,
+see "Known" below). The guide's Known limits tells PiStorm users to
+restart GLTron after several screen changes. Restart tests now use
+Display sync (`test/auto/MenuRestart`) and screen sizes
+(`test/auto/VideoRestart`: six changes, no memory lost).
 
 New in 0.8:
 
@@ -336,6 +345,14 @@ Known:
 - PiStorm3D 30.0 refuses `GL_NORMALIZE` and `GL_LINE_SMOOTH` (GLTron skips
   them there), ignores two-sided lighting and outlines quads with their
   diagonals.
+- PiStorm3D 30.0 leaks on every new context drawing into a program's own
+  bitmap (GLTron's own present, display sync on): MEASURED 2026-11-14,
+  16,704 bytes of Amiga memory per screen restart, and after about five
+  restarts the drawing collapses (100 frames: 2.3 s, then 3.1 s, then
+  39.8 s); with the library's own screen (display sync off) nothing is
+  lost. GLTron keeps the screen when a restart would open the same one
+  (Shadow Type), and the guide tells PiStorm users to restart GLTron after
+  several screen changes.
 
 Test aids: `GLTronShot=N` writes frame N as a BMP, `GLTronProfile=<file>`
 samples the timedemo for RadeonGL's profiler (`tools/prof_report.py`),

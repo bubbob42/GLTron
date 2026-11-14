@@ -85,4 +85,8 @@ sound off, so their figures stay comparable.
   again at the new rate from the same pattern.
 - Test aid `GLTronMusicDump=<file>`: the first 64 buffers as rendered;
   `test/host/music_ref.c` renders the same on the host for a byte compare
-  (`test/auto/TimedemoMusic`).
+  (`test/auto/TimedemoMusic`). MEASURED: the 68060 and FS-UAE agree byte
+  for byte; the host drifts after ~90 samples because GLTron's -m68060
+  code rounds every FPU result to double (fdmul and friends), while the
+  host render equals libxmp built -m68020-60 (68881 extended precision),
+  as EP_Impulsetracker's build showed (2026-11-14).

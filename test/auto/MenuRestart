@@ -1,5 +1,6 @@
-; MenuRestart -- regression test for the user's crash (2026-11-13): Shadow
-; Type chosen with keys in the real menu (DEV:Test/RunMenuRestart), first
+; MenuRestart -- regression test for the user's crash (2026-11-13): a live
+; screen restart chosen with keys in the real menu (Display sync;
+; DEV:Test/RunMenuRestart), first
 ; with the build under test (GLTronNew), then with 0.7 (GLTronOld), whose
 ; input loop read the closed window's port after the restart (Guru
 ; 80000003 on the A4000D). New: the screen opened twice, the keys after it

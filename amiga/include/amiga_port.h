@@ -62,6 +62,9 @@ extern int amiga_playbench;
 /* -T (and -B): the time demo only -- display sync off for it
    (amiga/video_amiga.c) */
 extern int amiga_timedemo_only;
+/* a screen restart would open the same screen again (amiga/video_amiga.c;
+   src/game/scripting_interface.c keeps the screen then) */
+int Amiga_VideoUnchanged(void);
 /* test aid GLTronAt="N lua": the Lua line to run after the time demo's
    frame N, else NULL (amiga/video_amiga.c) */
 const char *Amiga_FrameAction(int frame);

@@ -41,6 +41,17 @@ int c_resetCamera(lua_State *L) {
 }
 
 int c_video_restart(lua_State *L) {
+#ifdef GLTRON_AMIGA
+  /* GLTron for AmigaOS: nothing the screen depends on has changed (Shadow
+     Type "stencil": no minigl.library has a stencil buffer, GLTron stays
+     with "normal" as its fallback in video.c would) -- keep the screen.
+     PiStorm3D 30.0 leaks memory on every reopen of GLTron's own present. */
+  if (Amiga_VideoUnchanged()) {
+    setSettingi("use_stencil", 0);
+    fprintf(stderr, "[video] the same screen again: kept\n");
+    return 0;
+  }
+#endif
   initGameScreen();
   shutdownDisplay( gScreen );
   setupDisplay( gScreen );

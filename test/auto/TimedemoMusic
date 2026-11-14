@@ -10,9 +10,14 @@
 ;   mus-ahi.raw (22050 Hz)
 ;     25fb5171bcc0e956ace8b19b23726ea22475f539f9e4ae19febb87e84e7473c9
 ; The host's render (test/host/music_ref.c) agrees for the first ~90
-; samples, then drifts in phase (double against the 68k's extended
-; precision in libxmp's step maths): correlation 0.99 in the first half
-; second, then falling -- the same song, not the same bytes. Chip memory
+; samples, then drifts in phase: correlation 0.99 in the first half
+; second, then falling -- the same song, not the same bytes. The cause is
+; GLTron's -m68060: GCC then uses the 68040/060 instructions that round
+; every result to double (fdmul, fdsub, fdmove), while the host render
+; matches extended-precision 68881 code byte for byte -- MEASURED
+; 2026-11-14 by EP_Impulsetracker's -m68020-60 build of the same
+; libxmp-lite, whose 22168 Hz dump IS the host render (SHA-256
+; 6ab19cee9d4c898dd7953b62220d062209addf3fc108e882996b030bfcde5f69). Chip memory
 ; before and after. FS-UAE's own volume is 0.
 ; LIMIT 1500
 FailAt 1000

@@ -1,12 +1,12 @@
 @database "GLTron.guide"
-@$VER: GLTron.guide 0.8 (14.11.2026)
+@$VER: GLTron.guide 0.9 (14.11.2026)
 @(c) 2026 Marcus Gerards (the Amiga port); GLTron by Andreas Umbach and contributors
 @author Marcus Gerards
 @wordwrap
 
 @node Main "GLTron for AmigaOS"
 
-@{b}GLTron for AmigaOS 0.8@{ub} -- light cycles in 3D, on minigl.library
+@{b}GLTron for AmigaOS 0.9@{ub} -- light cycles in 3D, on minigl.library
 
 GLTron is the light-cycle game: each player rides a cycle that leaves a
 wall of light behind it, and whoever runs into a wall is out. This is
@@ -253,6 +253,12 @@ block where GLTron shows a black body under a red wireframe. RadeonGL
 leaves them out there), ignores two-sided lighting and outlines quads
 with their diagonals.
 
+@{b}On a PiStorm@{ub} with display sync on, every change of the screen size,
+Windowed or Display sync opens GLTron's screen again, and PiStorm3D 30.0
+does not give back all of the memory each time: after about five changes
+GLTron becomes very slow. Quit GLTron and start it again. (A change that
+needs no new screen, such as Shadow Type, keeps the screen.)
+
 There is no stencil buffer: GLTron's own fallback draws the shadows
 without one.
 @endnode
@@ -293,6 +299,8 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
+0.9 (14.11.2026)  Shadow Type keeps the screen; PiStorm note in Known
+                  limits
 0.8 (14.11.2026)  music; 16:9 screen sizes; no crash when a menu item
                   opens the screen again (Shadow Type, sizes, Windowed)
 0.7 (13.11.2026)  the Installer makes a drawer GLTron where you choose

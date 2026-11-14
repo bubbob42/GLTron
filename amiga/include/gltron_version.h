@@ -2,6 +2,6 @@
  * is GLTron 0.70). */
 #ifndef GLTRON_VERSION_H
 #define GLTRON_VERSION_H
-#define GLTRON_AMIGA_VERSION "0.8"
+#define GLTRON_AMIGA_VERSION "0.9"
 #define GLTRON_AMIGA_DATE    "14.11.2026"
 #endif

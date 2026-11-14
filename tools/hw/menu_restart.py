@@ -5,7 +5,9 @@ a key's callback; Guru 80000003 in 0.7, the user 2026-11-13). Then more keys
 (the input still read from the NEW window) and out through Quit.
 
   A4K_HOST   the machine (default the A4000D, 192.168.2.132)
-  item       'shadow' (default) or 'wide' (Video > Screen > 1280 x 720)
+  item       'sync' (Video > Screen > Display sync: a real restart),
+             'shadow' (Shadow Type: since 0.9 the screen is kept) or
+             'wide' (Video > Screen > 1280 x 720)
   GUPLOAD=0  skip copying dist/GLTron
 
 The program's text goes to Work:GLTron/<tag>.out, the library's log to
@@ -29,7 +31,7 @@ def keys(a, names, pause=1.2):
 
 def main():
     tag = sys.argv[1]
-    item = sys.argv[2] if len(sys.argv) > 2 else 'shadow'
+    item = sys.argv[2] if len(sys.argv) > 2 else 'sync'
     a = g.connect()
     rc, st = a.exec_command('Status FULL', timeout=20)
     busy = [l for l in st.splitlines() if 'GLTron' in l or 'GLQuake' in l or 'Doom' in l]
@@ -53,7 +55,11 @@ def main():
     a.exec_command('Run >NIL: Execute %s/run' % DEST, timeout=30)
     print('started; waiting for the menu')
     time.sleep(30)
-    if item == 'wide':
+    if item == 'sync':
+        # Root: Game, Video* ; Video: Artpack, Details, Screen* ; Screen: Up wraps to Display sync
+        path = ['down', 'return', 'down', 'down', 'return', 'up', 'return']
+        back = ['escape', 'escape']
+    elif item == 'wide':
         # Root: Game, Video* ; Video: Artpack, Details, Screen* ; Screen: 4:3 x7, then 1280 x 720 = 10th
         path = ['down', 'return', 'down', 'down', 'return'] + ['down'] * 9 + ['return']
         back = ['escape', 'escape']

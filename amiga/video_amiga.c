@@ -220,6 +220,33 @@ const char *Amiga_FrameAction(int frame)
 	return at_lua;
 }
 
+/* GLTron for AmigaOS: would a screen restart (c_video_restart) open the
+ * same screen again? Size, screen or window, display sync and depth as
+ * open now -- e.g. Shadow Type "stencil", which no minigl.library can give
+ * (SystemCreateWindow refuses a stencil buffer). Then the screen is kept:
+ * on the PiStorm every reopen with GLTron's own present costs memory that
+ * PiStorm3D 30.0 does not give back, and after about five the drawing
+ * slows to a crawl (MEASURED 2026-11-14). */
+static int SyncMode(void);
+
+int Amiga_VideoUnchanged(void)
+{
+	int full;
+
+	if (!ctx_open)
+		return 0;
+	full = getSettingi("windowMode") == 0;
+	if (getSettingi("width") != vid_w || getSettingi("height") != vid_h)
+		return 0;
+	if (full != ((vid_full & SYSTEM_FULLSCREEN) != 0))
+		return 0;
+	if (SyncMode() != sync_mode)
+		return 0;
+	if ((getSettingi("bitdepth_32") != 0) != ((vid_flags & SYSTEM_32_BIT) != 0))
+		return 0;
+	return 1;
+}
+
 void SystemSwapBuffers(void)
 {
 	if (!ctx_open)

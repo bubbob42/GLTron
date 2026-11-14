@@ -4,11 +4,13 @@
 ; function runs (test aid GLTronAt, amiga/video_amiga.c), as a click in the
 ; menu would; the restart starts the time demo again, GLTronAtCount says how
 ; often the line runs (the free memory is printed each time):
-;   sh11/sh13  Menu.ShadowStyle.store(1) once ("stencil": use_stencil on,
-;              no stencil buffer here, GLTron's own fallback, the screen
-;              opened again), RadeonGL 0.11 / 0.13
-;   lk13       the same six times (a leak shows in the free memory)
-;   sy13       Menu.DisplaySync.store(2) once
+;   sh11/sh13  Menu.ShadowStyle.store(1) once ("stencil": no stencil buffer
+;              here) -- since 0.9 the screen is KEPT ("[video] the same
+;              screen again: kept"), RadeonGL 0.11 / 0.13
+;   lk13       Menu._1280x720 / Menu._640x480 alternately, six restarts (a
+;              leak shows in the free memory)
+;   sy13       Menu.DisplaySync.store(2) once -- the time demo's GLTronSync=0
+;              decides the mode, so since 0.9 the screen is kept
 ;   wi13       Menu._1280x720.action() once (a 16:9 screen)
 ; The time demo must end (its frame line), the command checker clean.
 ; LIMIT 1800
@@ -26,6 +28,7 @@ Run >NIL: Execute DEV:Test/RunTimedemoLib sh13 300 R13 0
 Execute DEV:Test/WaitDone DEV:Test/td-sh13.done
 Delete >NIL: DEV:GLTron/GLTron.prefs
 SetEnv GLTronAtCount 6
+SetEnv GLTronAt "100 if settings.width == 640 then Menu._1280x720.action() else Menu._640x480.action() end"
 Run >NIL: Execute DEV:Test/RunTimedemoLib lk13 300 R13 0
 Execute DEV:Test/WaitDone DEV:Test/td-lk13.done
 Delete >NIL: DEV:GLTron/GLTron.prefs
@@ -46,7 +49,7 @@ Search DEV:Test/td-sh11-lib.log "checker" >>DEV:Test/auto.log
 Echo "=== shadow, RadeonGL 0.13 ===" >>DEV:Test/auto.log
 Type DEV:Test/td-sh13.log >>DEV:Test/auto.log
 Search DEV:Test/td-sh13-lib.log "checker" >>DEV:Test/auto.log
-Echo "=== shadow six times, RadeonGL 0.13 ===" >>DEV:Test/auto.log
+Echo "=== six size changes, RadeonGL 0.13 ===" >>DEV:Test/auto.log
 Type DEV:Test/td-lk13.log >>DEV:Test/auto.log
 Search DEV:Test/td-lk13-lib.log "checker" >>DEV:Test/auto.log
 Echo "=== sync, RadeonGL 0.13 ===" >>DEV:Test/auto.log
