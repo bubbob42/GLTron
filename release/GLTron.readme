@@ -2,15 +2,13 @@ Short:        GLTron light cycles for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
 Author:       A. Umbach and contributors (GLTron), M. Gerards (Amiga port)
 Type:         game/actio
-Version:      0.8
+Version:      0.9
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
-Requires:     a 68040 or 68060 with FPU (or a PiStorm's Emu68);
-              minigl.library 29.1: driver/video/RadeonGL 0.11+ for a
-              Radeon 8500 to 9250, or PiStorm3D 30.0; AmigaOS 3.1+.
+Requires:     driver/video/RadeonGL.lha or util/libs/PiStorm3D.lha, 68040+FPU
 Kurz:         GLTron-Lichtrenner fuer minigl.library
 
-GLTron for AmigaOS  --  0.8  --  14.11.2026
+GLTron for AmigaOS  --  0.9  --  14.11.2026
 
 
 WHAT IT IS
@@ -87,6 +85,7 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+0.9  Shadow Type keeps the screen (PiStorm3D leaks on each new screen)
 0.8  music (libxmp-lite); 16:9 screen sizes; no crash when a menu item
      opens the screen again (Shadow Type, sizes, Windowed, Display sync)
 0.7  the Installer makes a drawer GLTron in the drawer you choose
