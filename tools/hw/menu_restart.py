@@ -99,7 +99,7 @@ def main():
     print('done' if done else 'NOT DONE (GLTron still running, or the machine is down)')
     for name in ('%s.out' % tag, '%s-lib.log' % tag):
         try:
-            data = a.read_file('%s/%s' % (DEST, name))
+            data = g.get_file(a, '%s/%s' % (DEST, name))
             open(os.path.join(g.OUT, name), 'wb').write(data)
             print('=== ' + name)
             print(data.decode('latin-1', 'replace').replace('\r', '\n')[-2500:])

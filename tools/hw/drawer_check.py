@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 R = os.path.join(os.path.dirname(HERE), 'RadeonGL')
 sys.path.insert(0, os.path.join(R, 'docs', 'hw', 'a4000d'))
 from a4k import connect   # noqa: E402
+from gltron_run import put_file   # noqa: E402  (50 KB parts, joined on the Amiga)
 
 S = os.path.join(HERE, 'dist', 'Release')
 D = 'RAM:GLT'
@@ -27,14 +28,14 @@ def put(a):
 
     def rd(p):
         return open(p, 'rb').read()
-    a.write_file(D + '/GLTron.info', rd(os.path.join(S, 'GLTron.info')))
+    put_file(a, D + '/GLTron.info', rd(os.path.join(S, 'GLTron.info')))
     for f in ('Install', 'Install.info', 'GLTron.guide', 'GLTron.guide.info', 'COPYING', 'COPYING.info'):
-        a.write_file('%s/GLTron/%s' % (D, f), rd(os.path.join(S, 'GLTron', f)))
-    a.write_file(D + '/Installed.info', rd(os.path.join(S, 'GLTron', 'Icons', 'GLTronDrawer.info')))
+        put_file(a, '%s/GLTron/%s' % (D, f), rd(os.path.join(S, 'GLTron', f)))
+    put_file(a, D + '/Installed.info', rd(os.path.join(S, 'GLTron', 'Icons', 'GLTronDrawer.info')))
     for f in ('GLTron', 'GLTron.info'):
-        a.write_file('%s/Installed/%s' % (D, f), rd(os.path.join(S, 'GLTron', 'Files', f)))
+        put_file(a, '%s/Installed/%s' % (D, f), rd(os.path.join(S, 'GLTron', 'Files', f)))
     for f in ('GLTron.guide', 'GLTron.guide.info'):
-        a.write_file('%s/Installed/%s' % (D, f), rd(os.path.join(S, 'GLTron', f)))
+        put_file(a, '%s/Installed/%s' % (D, f), rd(os.path.join(S, 'GLTron', f)))
     a.exec_command('Protect %s/Installed/GLTron +rwed' % D, timeout=20)
     print('put: RAM:GLT/GLTron (before) and RAM:GLT/Installed (after; its data drawer without an icon)')
 

@@ -30,7 +30,8 @@ through AmiAgent, with the minigl.library its LIBS: has.
              installed one); LIBS: is put back as it was afterwards
   GUPLOAD=0  skip copying dist/GLTron (already there)
 
-Files go to Work:GLTron only. Before a run: Blanker/DPMSManager are sent
+Files go to Work:GLTron only, every transfer in parts of at most 50 KB
+(put_file joins them on the Amiga, FileSplit cuts big reads). Before a run: Blanker/DPMSManager are sent
 CTRL-C (RadeonGL's CxBreak, Work:RadeonGL/CxBreak on the A4000D) and the
 run refuses to start while a blank screen is up. The program's text goes to
 Work:GLTron/<tag>.out, the library's log (RadeonGL) to <tag>-lib.log; both
@@ -59,15 +60,103 @@ def connect_slow():
 DEST = 'Work:GLTron'
 OUT = os.path.join(ROOT, 'build', 'hw')
 
+# Every AmiAgent transfer goes in parts of at most 50 KB, with a short pause
+# between them (the user's rule for all machines, 2026-11-20): single large
+# writes took Hamiller (the Radeon A4000D) and the PiStorm off the network on
+# 2026-11-19/20, and long reads had killed AmiAgent before.
+SEG = 51200
+PAUSE = 0.5
+LINE = 200      # the longest Join/Delete line put_file builds (AmigaDOS lines are short)
+
+
+def quoted(names):
+    return ' '.join('"%s"' % s for s in names)
+
+
+def take(names, k, head, tail):
+    """the end j of names[k:j], as many as fit in one line head + names + tail
+    (at least one)"""
+    j = k + 1
+    while j < len(names) and len(head + quoted(names[k:j + 1]) + tail) <= LINE:
+        j += 1
+    return j
+
+
+def amiga_size(a, path):
+    """the size of a file on the Amiga, -1 when it is not there"""
+    rc, out = a.exec_command('List "%s" LFORMAT %%l' % path, timeout=20)
+    try:
+        return int(out.strip()) if rc == 0 else -1
+    except ValueError:
+        return -1
+
+
+def put_file(a, path, data):
+    """data at path on the Amiga, in parts of at most SEG bytes: path.u00,
+    .u01, ... are written next to it, joined on the Amiga onto what is joined
+    so far, as many per Join as fit in LINE (Join takes no pattern), then
+    deleted; the joined size is checked"""
+    if len(data) <= SEG:
+        a.write_file(path, data)
+        time.sleep(PAUSE)
+        return
+    parts = []
+    acc = None
+    try:
+        for i in range(0, len(data), SEG):
+            part = '%s.u%02d' % (path, len(parts))
+            a.write_file(part, data[i:i + SEG])
+            parts.append(part)
+            time.sleep(PAUSE)
+        k = 0
+        while k < len(parts):
+            out = '%s.j%d' % (path, 1 if acc and acc.endswith('.j0') else 0)
+            head = 'Join ' + ('"%s" ' % acc if acc else '')
+            tail = ' AS "%s"' % out
+            j = take(parts, k, head, tail)
+            rc, o = a.exec_command(head + quoted(parts[k:j]) + tail, timeout=60)
+            if rc != 0:
+                raise RuntimeError('Join for %s failed (rc %d): %s' % (path, rc, o.strip()))
+            if acc:
+                a.exec_command('Delete >NIL: "%s"' % acc, timeout=20)
+            acc = out
+            k = j
+        a.exec_command('Delete >NIL: "%s"' % path, timeout=20)
+        rc, o = a.exec_command('Rename "%s" AS "%s"' % (acc, path), timeout=20)
+        if rc != 0:
+            raise RuntimeError('Rename to %s failed (rc %d): %s' % (path, rc, o.strip()))
+        acc = None
+    finally:
+        left = parts + ([acc] if acc else [])
+        k = 0
+        while k < len(left):
+            j = take(left, k, 'Delete >NIL: ', '')
+            a.exec_command('Delete >NIL: ' + quoted(left[k:j]), timeout=30)
+            k = j
+    n = amiga_size(a, path)
+    if n != len(data):
+        raise RuntimeError('%s is %d bytes on the Amiga, sent %d' % (path, n, len(data)))
+
+
+def get_file(a, path):
+    """a file of the Amiga's: read at once up to SEG bytes, else fetch_big"""
+    n = amiga_size(a, path)
+    if n < 0:
+        raise RuntimeError('%s is not there' % path)
+    if n <= SEG:
+        return a.read_file(path)
+    return fetch_big(a, path)
+
 
 def fetch_big(a, path):
-    """A file of the Amiga's, in 64 KB parts with pauses: one long read_file
-    killed the A4000D's network three times on 2026-11-11 (USB Ethernet,
-    machine up). FileSplit cuts it on the Amiga; the parts are deleted."""
+    """A file of the Amiga's, in SEG-byte parts with pauses: one long
+    read_file killed the A4000D's network three times on 2026-11-11 (USB
+    Ethernet, machine up). FileSplit cuts it on the Amiga; the parts are
+    deleted."""
     tool = os.path.join(ROOT, 'dist', 'Test', 'FileSplit')
-    a.write_file(DEST + '/FileSplit', open(tool, 'rb').read())
+    put_file(a, DEST + '/FileSplit', open(tool, 'rb').read())
     a.exec_command('Protect %s/FileSplit +rwed' % DEST, timeout=20)
-    rc, out = a.exec_command('%s/FileSplit "%s" 65536' % (DEST, path), timeout=60)
+    rc, out = a.exec_command('%s/FileSplit "%s" %d' % (DEST, path, SEG), timeout=60)
     if rc != 0:
         raise RuntimeError('FileSplit: %s' % out.strip())
     n = int(out.strip().splitlines()[-1])
@@ -92,7 +181,7 @@ def upload(a):
             if f.startswith('.') or f.endswith('.uaem'):
                 continue
             data = open(os.path.join(dirpath, f), 'rb').read()
-            a.write_file(adir + '/' + f, data)
+            put_file(a, adir + '/' + f, data)
             n += len(data)
     a.exec_command('Protect %s/#? +rwed' % DEST, timeout=20)
     print('uploaded %d KB' % (n // 1024))
@@ -142,7 +231,7 @@ def main():
     libs_q = None
     if os.environ.get('GLIB'):
         a.exec_command('MakeDir >NIL: %s/Libs' % DEST, timeout=20)
-        a.write_file(DEST + '/Libs/minigl.library', open(os.environ['GLIB'], 'rb').read())
+        put_file(a, DEST + '/Libs/minigl.library', open(os.environ['GLIB'], 'rb').read())
         libs_q = libs_dirs(a)
         lines.append('Assign LIBS: "%s/Libs" %s' % (DEST, libs_q))
     lines += ['SetEnv RadeonGLLog %s/%s-lib.log' % (DEST, tag),
@@ -237,7 +326,7 @@ def main():
             print('no profile', e)
     for f in ('%s.out' % tag, '%s-lib.log' % tag):
         try:
-            data = a.read_file(DEST + '/' + f)
+            data = get_file(a, DEST + '/' + f)
             open(os.path.join(OUT, f), 'wb').write(data)
             print('===', f)
             print(data.decode('latin-1').replace('\r', '\n'))
