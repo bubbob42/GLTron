@@ -10,7 +10,7 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.9. See "State" below.
+Status: 0.10. See "State" below.
 
 ## Requirements
 
@@ -144,7 +144,7 @@ AmiAgent (files in `Work:GLTron` only); `tools/hw/drawer_check.py` puts
 the release drawer and the installed one into RAM:GLT on a real
 Workbench and opens both windows, to see the icon layout.
 
-## State (0.9, 14 November 2026)
+## State (0.10, 23 November 2026)
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
@@ -188,6 +188,18 @@ New in 0.7: the Installer makes a drawer `GLTron` in the drawer you choose
 it goes into it and keeps the settings) -- Reflector's form. Before, the
 drawer chosen was the installation itself, so choosing Work: put GLTron's
 files straight into Work:.
+
+New in 0.10: the 16:9 screen sizes fit the screen. 0.8 and 0.9 laid the
+views out in square fields of the screen's width / 32 (GLTron 0.70's
+`initDisplay`), so 1280 x 720 got a 1280 x 960 view: its top 240 rows lay
+off the screen and the player's cycle sat too high (seen first on the
+PiStorm). Now the field down is the height / 24, never larger than the
+one across. Checked for all eleven sizes and every split layout: 4:3 and
+1280 x 1024 get exactly the views they had (timedemo frame 110 at
+640 x 480 byte-identical to 0.9's on the A4000D), and a 16:9 screen now
+really shows more at the sides, as 0.8 promised. Only the other players'
+cycles glow, never the player's own: that is GLTron 0.70's design, not a
+missing light.
 
 New in 0.9: a screen restart that would open the same screen again keeps
 the screen (Shadow Type: no minigl.library has a stencil buffer). On the

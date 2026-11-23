@@ -187,6 +187,28 @@ void resetVideoData(void) {
 }
 
 void initDisplay(Visual *d, int type, int p, int onScreen) {
+#ifdef GLTRON_AMIGA
+  /* GLTron for AmigaOS: the viewport tables (src/game/globals.c) lay the
+     screen out as 32 x 24 fields. GLTron 0.70 took one square field of
+     vp_w / 32 for both directions, so a 16:9 screen got a 4:3 viewport
+     taller than itself (1280 x 720: 1280 x 960, the top 240 rows off the
+     screen, the bike too high). A field of vp_h / 24 down, never larger
+     than the one across, fits 16:9 into the screen; the fields are floats,
+     so 854 x 480 fills its width too. Every 4:3 size divides evenly and
+     gets exactly the viewports it had; 5:4 (1280 x 1024) too. */
+  float field_x;
+  float field_y;
+  field_x = gScreen->vp_w / 32.0f;
+  field_y = gScreen->vp_h / 24.0f;
+  if (field_y > field_x)
+    field_y = field_x;
+  d->h = gScreen->h;
+  d->w = gScreen->w;
+  d->vp_x = gScreen->vp_x + vp_x[type][p] * field_x;
+  d->vp_y = gScreen->vp_y + vp_y[type][p] * field_y;
+  d->vp_w = vp_w[type][p] * field_x;
+  d->vp_h = vp_h[type][p] * field_y;
+#else
   int field;
   field = gScreen->vp_w / 32;
   d->h = gScreen->h;
@@ -195,8 +217,9 @@ void initDisplay(Visual *d, int type, int p, int onScreen) {
   d->vp_y = gScreen->vp_y + vp_y[type][p] * field;
   d->vp_w = vp_w[type][p] * field;
   d->vp_h = vp_h[type][p] * field;
+#endif
   d->onScreen = onScreen;
-}  
+}
 
 static void defaultViewportPositions(void) {
   viewport_content[0] = 0;
