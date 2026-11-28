@@ -1,4 +1,5 @@
 #include "video/video.h"
+#include "video/loadscreen.h"
 #include "filesystem/path.h"
 #include "Nebu_filesystem.h"
 
@@ -12,6 +13,10 @@ void initFonts(void) {
 
   if(gameFtx != NULL) ftxUnloadFont(gameFtx);
   if(guiFtx != NULL) ftxUnloadFont(guiFtx);
+#ifdef GLTRON_AMIGA
+  /* the loading screen: two fonts of two textures each (the .ftx files in data) */
+  loadScreenGroup(LS_FONTS, 4.0f);
+#endif
 
   path = getPath(PATH_DATA, "fonts.txt");
   if(path != NULL) {

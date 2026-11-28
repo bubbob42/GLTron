@@ -169,12 +169,27 @@ static void MaybeShot(void)
 			shot_frame = atol(buf);
 	}
 	swaps++;
+	if (swaps == 1)
+		Amiga_LoadTime("first frame shown");
 	if (shot_frame <= 0 || swaps != (unsigned long) shot_frame)
 		return;
 	pix = malloc((size_t) vid_w * vid_h * 3);
 	if (pix == NULL)
 		return;
 	glReadPixels(0, 0, vid_w, vid_h, GL_RGB, GL_UNSIGNED_BYTE, pix);
+	/* GLTronShotSum set: the frame's FNV-1a checksum in the log instead of
+	   the BMP (no big file to fetch: Hamiller's network dropped twice on
+	   2026-11-28 while a 900 KB shot was read from it) */
+	if (GetVar((CONST_STRPTR) "GLTronShotSum", (STRPTR) buf, sizeof(buf), 0) > 0) {
+		unsigned long h = 2166136261UL;
+		size_t k, n = (size_t) vid_w * vid_h * 3;
+
+		for (k = 0; k < n; k++)
+			h = ((h ^ pix[k]) * 16777619UL) & 0xffffffffUL;
+		fprintf(stderr, "[video] frame %ld checksum %08lx (%dx%d RGB)\n", shot_frame, h, vid_w, vid_h);
+		free(pix);
+		return;
+	}
 	sprintf(name, "PROGDIR:GLTronShot-%ld.bmp", shot_frame);
 	if (SystemWriteBMP(name, vid_w, vid_h, pix) == 0)
 		fprintf(stderr, "[video] frame %ld written to %s\n", shot_frame, name);
@@ -253,6 +268,40 @@ void SystemSwapBuffers(void)
 		return;
 	MaybeShot();
 	mglSwitchDisplay();         /* waits for the frame's render */
+	if (PanFlip_Active())
+		PanFlip_Present(sync_mode != 0);
+}
+
+/* a loading screen frame (src/video/loadscreen.c): shown like any other,
+   but not counted, so GLTronShot=N stays the game's Nth frame. Test aid:
+   GLTronLoadShot=N writes the Nth loading frame (counted over the start
+   and every restart) to PROGDIR:GLTronLoadShot-N.bmp. Read once. */
+void Amiga_SwapLoadingFrame(void)
+{
+	static long load_shot = -2;
+	static unsigned long load_frames;
+	char buf[16], name[48];
+	unsigned char *pix;
+
+	if (!ctx_open)
+		return;
+	if (load_shot == -2) {
+		load_shot = -1;
+		if (GetVar((CONST_STRPTR) "GLTronLoadShot", (STRPTR) buf, sizeof(buf), 0) > 0)
+			load_shot = atol(buf);
+	}
+	load_frames++;
+	if (load_shot > 0 && load_frames == (unsigned long) load_shot) {
+		pix = malloc((size_t) vid_w * vid_h * 3);
+		if (pix != NULL) {
+			glReadPixels(0, 0, vid_w, vid_h, GL_RGB, GL_UNSIGNED_BYTE, pix);
+			sprintf(name, "PROGDIR:GLTronLoadShot-%ld.bmp", load_shot);
+			if (SystemWriteBMP(name, vid_w, vid_h, pix) == 0)
+				fprintf(stderr, "[video] loading frame %ld written to %s\n", load_shot, name);
+			free(pix);
+		}
+	}
+	mglSwitchDisplay();
 	if (PanFlip_Active())
 		PanFlip_Present(sync_mode != 0);
 }

@@ -10,7 +10,7 @@ The game, its scripts, models, art and music are GLTron 0.70 unchanged,
 apart from the Amiga defaults (640 x 480 on a screen of its own). The
 upstream `README` is the game's own documentation.
 
-Status: 0.10. See "State" below.
+Status: 1.0. See "State" below.
 
 ## Requirements
 
@@ -140,11 +140,14 @@ guide in MultiView; the Installer's pages and the guide are grabbed
 lints the script.
 
 `tools/hw/gltron_run.py <tag> [args]` runs it on a real Amiga through
-AmiAgent (files in `Work:GLTron` only); `tools/hw/drawer_check.py` puts
+AmiAgent (files in `Work:GLTron` only, every transfer in parts of at most
+50 KB, each output deleted on the Amiga once fetched, a user's
+`GLTron.prefs` kept aside for the run; `tools/hw/test_transfer.py` tests
+that on the host); `tools/hw/drawer_check.py` puts
 the release drawer and the installed one into RAM:GLT on a real
 Workbench and opens both windows, to see the icon layout.
 
-## State (0.10, 23 November 2026)
+## State (1.0, 28 November 2026)
 
 Timedemo (`GLTron -T`), 640 x 480, default detail, sound off:
 
@@ -188,6 +191,28 @@ New in 0.7: the Installer makes a drawer `GLTron` in the drawer you choose
 it goes into it and keeps the settings) -- Reflector's form. Before, the
 drawer chosen was the installation itself, so choosing Work: put GLTron's
 files straight into Work:.
+
+New in 1.0:
+
+- **A loading screen** in the game's own picture: the menu's background
+  and logo, with a light-cycle trail in player 1's orange growing along the
+  bottom as the files load (`src/video/loadscreen.c`; concept and
+  measurements: `docs/Concept-LoadingScreen-2026-11.md`). Before, GLTron
+  showed nothing for 4.5 s on the A4000D (the models loaded before the
+  screen opened) and then a black screen for 9.6 s. Now the screen opens
+  first, the background and the logo load first, and the picture is up
+  after 1.3-1.4 s; the menu then appears on the same picture. MEASURED on
+  the A4000D (RadeonGL 0.20): the menu at 10.0 s with sound off (10.1
+  before), 13.6 s with sound (14.0); the 19-20 frames cost 52-57 ms
+  together. A screen restart from the menu (Screen Size, Windowed, Display
+  sync) shows the same picture while it loads the art and fonts again. The
+  time demo is unchanged: frame 110 has the same checksum as 0.10's, with
+  RadeonGL and with PiStorm3D (on the PiStorm everything loads in 1.1 s).
+- **The credits screen** names the Amiga port.
+- Tools: the hardware runners delete each output on the Amiga once it is
+  fetched, keep a user's `GLTron.prefs` aside for a run and put it back
+  (tested on the PiStorm: back byte for byte), and `GSUM=1` compares frames
+  by a checksum instead of fetching a 900 KB BMP.
 
 New in 0.10: the 16:9 screen sizes fit the screen. 0.8 and 0.9 laid the
 views out in square fields of the screen's width / 32 (GLTron 0.70's
@@ -366,7 +391,11 @@ Known:
   (Shadow Type), and the guide tells PiStorm users to restart GLTron after
   several screen changes.
 
-Test aids: `GLTronShot=N` writes frame N as a BMP, `GLTronProfile=<file>`
+Test aids: `GLTronShot=N` writes frame N as a BMP (with `GLTronShotSum`
+set: its checksum into the log instead), `GLTronLoadTimes` prints each
+loading step's time, `GLTronLoadShot=N` writes the Nth loading-screen frame,
+`GLTronNoLoadScreen` loads in the same order without drawing it,
+`GLTronProfile=<file>`
 samples the timedemo for RadeonGL's profiler (`tools/prof_report.py`),
 `GLTronSync=N` sets the display sync for a run (the time demo runs
 without it otherwise), `GLTronTune=<letters>` switches single changes off for A/B runs

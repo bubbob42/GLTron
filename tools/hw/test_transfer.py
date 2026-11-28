@@ -167,5 +167,53 @@ check('drop deletes the run\'s files only, lines <= 200 (%d), left: %s'
       % (a.max_cmd, sorted(a.fs)),
       sorted(a.fs) == [g.DEST + '/GLTron', g.DEST + '/GLTron.prefs'] and a.max_cmd <= 200)
 
+# prefs_aside() + PREFS_BACK: the user's GLTron.prefs survives a run
+
+
+def run_script(a, lines):
+    """the run script's If EXISTS / EndIf, Delete and Rename, as Execute does"""
+    skip = False
+    for l in lines:
+        w = l.split()
+        if w[0] == 'If':
+            skip = w[2] not in a.fs
+        elif w[0] == 'EndIf':
+            skip = False
+        elif not skip:
+            rc, out = a.exec_command(l)
+            assert rc == 0, (l, out)
+
+
+P = g.DEST + '/GLTron.prefs'
+U = g.USER_PREFS
+mine = b'settings.width = 1280\nsave_completed = 1\n'
+for case, before in (('user prefs, finished run', {P: mine}),
+                     ('no user prefs', {}),
+                     ('prefs left aside by an unfinished run', {U: mine, P: b'a run\'s'})):
+    a = FakeAmiga()
+    a.fs.update(before)
+    g.prefs_aside(a)
+    a.fs[P] = b'settings.version = 0.70\n'          # the run's test prefs
+    a.fs[P] = b'what GLTron saved at its end'      # GLTron saves on exit
+    run_script(a, g.PREFS_BACK)
+    want = {P: mine} if mine in before.values() else {}
+    check('prefs: %s -> %s' % (case, sorted(a.fs)), a.fs == want)
+
+
+class NoRename(FakeAmiga):
+    def exec_command(self, cmd, timeout=None):
+        if cmd.startswith('Rename'):
+            return 20, 'Rename: disk write-protected'
+        return FakeAmiga.exec_command(self, cmd, timeout)
+
+
+a = NoRename()
+a.fs[P] = mine
+try:
+    g.prefs_aside(a)
+    check('prefs: a failing Rename stops the run', False)
+except SystemExit as e:
+    check('prefs: a failing Rename stops the run (%s)' % e, a.fs == {P: mine})
+
 print('FAILURES: %d' % fails)
 sys.exit(1 if fails else 0)

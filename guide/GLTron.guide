@@ -1,12 +1,12 @@
 @database "GLTron.guide"
-@$VER: GLTron.guide 0.10 (23.11.2026)
+@$VER: GLTron.guide 1.0 (28.11.2026)
 @(c) 2026 Marcus Gerards (the Amiga port); GLTron by Andreas Umbach and contributors
 @author Marcus Gerards
 @wordwrap
 
 @node Main "GLTron for AmigaOS"
 
-@{b}GLTron for AmigaOS 0.10@{ub} -- light cycles in 3D, on minigl.library
+@{b}GLTron for AmigaOS 1.0@{ub} -- light cycles in 3D, on minigl.library
 
 GLTron is the light-cycle game: each player rides a cycle that leaves a
 wall of light behind it, and whoever runs into a wall is out. This is
@@ -83,7 +83,10 @@ keeps them.
 @{b}Playing@{ub}
 
 Double-click @{b}GLTron@{ub}. It opens a 640 x 480 screen of its own and
-shows the menu; @{b}Start Game@{ub} starts a round. Player 1 is you, the
+shows its title picture while it loads, with a light trail growing along
+the bottom (about 14 seconds on an A4000D with a 68060, one second on a
+PiStorm); then the menu appears on the same picture. @{b}Start Game@{ub}
+starts a round. Player 1 is you, the
 three others are driven by the computer.
 
 Your cycle moves on by itself; you can only turn left or right, by 90
@@ -299,6 +302,8 @@ The Amiga port: Marcus Gerards.
 
 @{b}History@{ub}
 
+1.0 (28.11.2026)  a loading screen: the title picture with a light trail
+                  as the progress bar; the Amiga port in the credits
 0.10 (23.11.2026) the 16:9 screen sizes fit the screen (the picture sat
                   too high)
 0.9 (14.11.2026)  Shadow Type keeps the screen; PiStorm note in Known

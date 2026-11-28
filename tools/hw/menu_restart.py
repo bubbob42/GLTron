@@ -40,14 +40,14 @@ def main():
     if os.environ.get('GUPLOAD', '1') != '0':
         g.upload(a)
     out = '%s/%s.out' % (DEST, tag)
+    g.prefs_aside(a)
     lines = ['FailAt 1000', 'Stack 20000', 'CD %s' % DEST,
              'Delete >NIL: %s/GLTron.prefs' % DEST,
              'SetEnv RadeonGLLog %s/%s-lib.log' % (DEST, tag),
              'Version LIBS:minigl.library FULL >%s' % out,
              'GLTron -s >>%s' % out,
              'Echo "GLTron rc=$RC" >>%s' % out,
-             'UnSetEnv RadeonGLLog',
-             'Delete >NIL: %s/GLTron.prefs' % DEST,
+             'UnSetEnv RadeonGLLog'] + g.PREFS_BACK + [
              'Echo >%s/done done' % DEST]
     a.write_file(DEST + '/run', ('\n'.join(lines) + '\n').encode('latin-1'))
     a.exec_command('Delete >NIL: %s/done %s %s/%s-lib.log' % (DEST, out, DEST, tag), timeout=20)
@@ -109,6 +109,7 @@ def main():
             print('could not read %s: %s' % (name, err))
     if done:
         g.drop(a, DEST + '/run', DEST + '/done')
+    g.prefs_note(a)
 
 
 if __name__ == '__main__':

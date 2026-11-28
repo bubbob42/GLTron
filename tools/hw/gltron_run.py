@@ -161,6 +161,40 @@ def drop(a, *paths):
         print('could not delete %s: %s' % (names, e))
 
 
+# A run sets or deletes Work:GLTron/GLTron.prefs, and GLTron saves its own at
+# the end; the PiStorm's holds the user's settings (2026-11-22). So the
+# user's goes aside for the run, renamed on the Amiga (nothing is sent), and
+# the run's script puts it back as its last step (PREFS_BACK).
+USER_PREFS = DEST + '/GLTron.prefs-user'
+PREFS_BACK = ['Delete >NIL: %s/GLTron.prefs' % DEST,
+              'If EXISTS %s' % USER_PREFS,
+              '  Rename %s AS %s/GLTron.prefs' % (USER_PREFS, DEST),
+              'EndIf']
+
+
+def prefs_aside(a):
+    """The user's GLTron.prefs aside as GLTron.prefs-user before a run. One
+    already there is the user's, left by a run that did not finish: then the
+    GLTron.prefs beside it is a run's and may go."""
+    if amiga_size(a, USER_PREFS) >= 0:
+        print('the user\'s GLTron.prefs is still aside from an unfinished run: %s' % USER_PREFS)
+        return
+    if amiga_size(a, DEST + '/GLTron.prefs') < 0:
+        return
+    rc, out = a.exec_command('Rename "%s/GLTron.prefs" AS "%s"' % (DEST, USER_PREFS), timeout=20)
+    if rc != 0 or amiga_size(a, USER_PREFS) < 0:
+        raise SystemExit('NOT STARTED: the user\'s GLTron.prefs could not go aside (rc %d): %s'
+                         % (rc, out.strip()))
+    print('the user\'s GLTron.prefs is aside as %s until the run ends' % USER_PREFS)
+
+
+def prefs_note(a):
+    """after a run: say so when the user's GLTron.prefs did not come back"""
+    if amiga_size(a, USER_PREFS) >= 0:
+        print('** the user\'s GLTron.prefs is NOT back yet: it is %s (the run did not '
+              'finish; the next run\'s end puts it back) **' % USER_PREFS)
+
+
 def fetch_big(a, path):
     """A file of the Amiga's, in SEG-byte parts with pauses: one long
     read_file killed the A4000D's network three times on 2026-11-11 (USB
@@ -253,6 +287,7 @@ def main():
     # 1 high = default, 2 low, 3 ugly) through a minimal GLTron.prefs, removed after
     # GEXP=n: Detail Options > Explosion Detail (0 full, 1 medium, 2 low), the same way
     # GPREFS="a = 1;b = 2": raw settings lines for the run (e.g. settings.fxVolume = 0)
+    prefs_aside(a)
     if os.environ.get('GLOD') or os.environ.get('GEXP') or os.environ.get('GPREFS'):
         prefs = 'settings.version = 0.70\n'
         for l in os.environ.get('GPREFS', '').split(';'):
@@ -284,14 +319,26 @@ def main():
         lines.append('SetEnv GLTronProfile %s/%s.prof' % (DEST, tag))
         if os.environ.get('GPROFLONGS'):
             lines.append('SetEnv GLTronProfileLongs %s' % os.environ['GPROFLONGS'])
+    # GSUM=1: frame GSHOT's checksum in the .out instead of a BMP (nothing
+    # big to fetch: Hamiller's network dropped twice reading a shot, 2026-11-28)
+    shotsum = os.environ.get('GSUM', '') != ''
+    if shot and shotsum:
+        lines.append('SetEnv GLTronShotSum 1')
     if shot:
         lines.append('SetEnv GLTronShot %s' % shot)
         a.exec_command('Delete >NIL: %s/GLTronShot-#?.bmp' % DEST, timeout=20)
+    # GLOADSHOT=N: the Nth loading-screen frame (GLTronLoadShot, video_amiga.c)
+    loadshot = os.environ.get('GLOADSHOT', '')
+    if loadshot:
+        lines.append('SetEnv GLTronLoadShot %s' % loadshot)
+        a.exec_command('Delete >NIL: %s/GLTronLoadShot-#?.bmp' % DEST, timeout=20)
     exe = os.environ.get('GEXE', 'GLTron')     # GEXE=GLTronCheck: the glcheck build
     lines += ['%s -T %s%s >>%s/%s.out' % (exe, sound, args, DEST, tag),
               'Echo "GLTron rc=$RC" >>%s/%s.out' % (DEST, tag),
               'UnSetEnv RadeonGLLog',
               'UnSetEnv GLTronShot',
+              'UnSetEnv GLTronLoadShot',
+              'UnSetEnv GLTronShotSum',
               'UnSetEnv GLTronProfile',
               'UnSetEnv GLTronProfileLongs',
               'UnSetEnv GLTronTune',
@@ -305,8 +352,7 @@ def main():
             lines.append('SetEnv %s "%s"' % (k, genv_old[k]))
     if libs_q is not None:
         lines += ['Assign LIBS: %s' % libs_q, 'Avail >NIL: FLUSH']
-    if os.environ.get('GLOD') or os.environ.get('GEXP') or os.environ.get('GPREFS'):
-        lines.append('Delete >NIL: %s/GLTron.prefs' % DEST)
+    lines += PREFS_BACK
     lines.append('Echo >%s/done done' % DEST)
     a.write_file(DEST + '/run', ('\n'.join(lines) + '\n').encode('latin-1'))
     a.exec_command('Delete >NIL: %s/done %s/%s.out %s/%s-lib.log' % (DEST, DEST, tag, DEST, tag),
@@ -350,7 +396,7 @@ def main():
                 drop(a, DEST + '/' + f)
         except Exception as e:
             print('no', f, e)
-    if shot and done:
+    if shot and done and not shotsum:
         name = 'GLTronShot-%s.bmp' % shot
         try:
             time.sleep(3)
@@ -361,8 +407,20 @@ def main():
             drop(a, DEST + '/' + name)
         except Exception as e:
             print('no shot', e)
+    if loadshot and done:
+        name = 'GLTronLoadShot-%s.bmp' % loadshot
+        try:
+            time.sleep(3)
+            data = fetch_big(connect_slow(), DEST + '/' + name)
+            path = os.path.join(OUT, '%s-%s' % (tag, name))
+            open(path, 'wb').write(data)
+            print('loading shot', path)
+            drop(a, DEST + '/' + name)
+        except Exception as e:
+            print('no loading shot', e)
     if done:
         drop(a, DEST + '/run', DEST + '/done')
+    prefs_note(a)
 
 
 if __name__ == '__main__':

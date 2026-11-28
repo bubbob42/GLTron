@@ -124,6 +124,7 @@ int main(int argc, char *argv[])
 		return 20;
 	}
 	CNumbers();
+	Amiga_LoadTime("start");
 
 	me = FindTask(NULL);
 	if ((ULONG) me->tc_SPUpper - (ULONG) me->tc_SPLower >= GLTRON_STACK) {

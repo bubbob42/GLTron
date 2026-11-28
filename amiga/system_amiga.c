@@ -74,6 +74,61 @@ static int OpenClock(void)
 	return 1;
 }
 
+/* Test aid: with the variable GLTronLoadTimes set, each loading step at the
+ * start prints its time since the program started ("[load]  1234 ms art"),
+ * the measurement for a loading screen (docs/TODO.md). Its own clock, read
+ * only when the variable is set: SystemGetElapsedTime(), the game's clock,
+ * is not touched, so the time demo's numbers stay as they are. */
+void Amiga_LoadTime(const char *step)
+{
+	static int state = -1;          /* -1 not read yet, 0 off, 1 on */
+	static struct timeval base;
+	struct timeval now;
+	char buf[8];
+	long ms;
+
+	if (state < 0) {
+		state = 0;
+		if (GetVar((CONST_STRPTR) "GLTronLoadTimes", (STRPTR) buf, sizeof(buf), 0) > 0
+		    && OpenClock()) {
+			GetSysTime(&base);
+			state = 1;
+		}
+	}
+	if (state == 0)
+		return;
+	GetSysTime(&now);
+	ms = (long) (now.tv_secs - base.tv_secs) * 1000L
+	     + ((long) now.tv_micro - (long) base.tv_micro) / 1000L;
+	printf("[load] %6ld ms  %s\n", ms, step);
+}
+
+int Amiga_VarSet(const char *name)
+{
+	char buf[8];
+
+	return GetVar((CONST_STRPTR) name, (STRPTR) buf, sizeof(buf), 0) > 0;
+}
+
+/* the loading screen's clock: milliseconds since its first call, apart
+   from the game's SystemGetElapsedTime() */
+unsigned int Amiga_LoadClock(void)
+{
+	static int based;
+	static struct timeval base;
+	struct timeval now;
+
+	if (!OpenClock())
+		return 0;
+	GetSysTime(&now);
+	if (!based) {
+		base = now;
+		based = 1;
+	}
+	return (unsigned int) ((now.tv_secs - base.tv_secs) * 1000UL)
+	       + (unsigned int) (((long) now.tv_micro - (long) base.tv_micro) / 1000L);
+}
+
 unsigned int SystemGetElapsedTime(void)
 {
 	struct timeval now;

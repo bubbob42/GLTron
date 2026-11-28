@@ -1,4 +1,5 @@
 #include "video/video.h"
+#include "video/loadscreen.h"
 #include "filesystem/path.h"
 #include "Nebu_filesystem.h"
 
@@ -65,6 +66,9 @@ FontTex *ftxLoadFont(const char *filename) {
     glBindTexture(GL_TEXTURE_2D, ftx->texID[i]);
     loadTexture(texname, GL_RGBA);
     free(texname);
+#ifdef GLTRON_AMIGA
+    loadScreenItem(LS_FONTS, 1.0f);
+#endif
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);

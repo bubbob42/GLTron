@@ -1,4 +1,5 @@
 #include "video/video.h"
+#include "video/loadscreen.h"
 #include "game/game.h"
 #include "filesystem/path.h"
 
@@ -79,6 +80,9 @@ void shutdownDisplay(Visual *d) {
 void setupDisplay(Visual *d) {
   // fprintf(stderr, "[video] trying to create window\n");
   d->win_id = initWindow();
+#ifdef GLTRON_AMIGA
+  Amiga_LoadTime("screen open (GL context)");
+#endif
   // fprintf(stderr, "[video] window created\n");
   // initRenderer();
   // printRendererInfo();
@@ -89,9 +93,43 @@ void setupDisplay(Visual *d) {
   SystemReshapeFunc(reshape);
 }
 
+#ifdef GLTRON_AMIGA
+/* the loading screen weighs each model by its size in bytes */
+static long modelBytes(const char *name) {
+	char *path;
+	FILE *f;
+	long n = 0;
+
+	path = getPath(PATH_DATA, name);
+	if(path == NULL)
+		return 0;
+	f = fopen(path, "rb");
+	if(f != NULL) {
+		if(fseek(f, 0, SEEK_END) == 0)
+			n = ftell(f);
+		fclose(f);
+	}
+	free(path);
+	return n > 0 ? n : 0;
+}
+
+/* GLTron for AmigaOS: called by initVideo() after the screen is open
+   (src/game/init.c), so the loading screen covers it */
+void loadModels(void) {
+#else
 static void loadModels(void) {
+#endif
 	char *path;
 	int i;
+#ifdef GLTRON_AMIGA
+	{
+		float all;
+		all = (float) (modelBytes("recognizer.obj") + modelBytes("recognizer_quad.obj"));
+		for(i = 0; i < LC_LOD; i++)
+			all += (float) modelBytes(lc_lod_names[i]);
+		loadScreenGroup(LS_MODELS, all);
+	}
+#endif
 	/* load recognizer model */
 	path = getPath(PATH_DATA, "recognizer.obj");
 	if(path != NULL) {
@@ -102,6 +140,9 @@ static void loadModels(void) {
 		exit(1); /* OK: critical, installation corrupt */
 	}
 	free(path);
+#ifdef GLTRON_AMIGA
+	loadScreenItem(LS_MODELS, (float) modelBytes("recognizer.obj"));
+#endif
  
 	/* load recognizer quad model (for recognizer outlines) */
 	path = getPath(PATH_DATA, "recognizer_quad.obj");
@@ -113,12 +154,18 @@ static void loadModels(void) {
 		exit(1); /* OK: critical, installation corrupt */
 	}
 	free(path);
+#ifdef GLTRON_AMIGA
+	loadScreenItem(LS_MODELS, (float) modelBytes("recognizer_quad.obj"));
+#endif
 
 	/* load lightcycle models */
 	for(i = 0; i < LC_LOD; i++) {
 		path = getPath(PATH_DATA, lc_lod_names[i]);
 		if(path != NULL) {
 			lightcycle[i] = readMeshFromFile(path, TRI_MESH);
+#ifdef GLTRON_AMIGA
+			loadScreenItem(LS_MODELS, (float) modelBytes(lc_lod_names[i]));
+#endif
 		} else {
 			fprintf(stderr, "fatal: could not load model %s - exiting...\n", lc_lod_names[i]);
 			exit(1); /* OK: critical, installation corrupt */
@@ -143,7 +190,9 @@ void initVideoData(void) {
 
 	gPlayerVisuals = (PlayerVisual*) malloc(MAX_PLAYERS * sizeof(PlayerVisual));
 
+#ifndef GLTRON_AMIGA
 	loadModels();
+#endif
 
   changeDisplay(-1);
 }

@@ -1,5 +1,6 @@
 #include "game/gltron.h"
 #include "filesystem/path.h"
+#include "video/loadscreen.h"
 
 #define NUM_GAME_FX 3
 
@@ -21,11 +22,17 @@ void Sound_loadFX(void) {
   char *path;
 
 
+#ifdef GLTRON_AMIGA
+  loadScreenGroup(LS_EFFECTS, (float) NUM_GAME_FX);
+#endif
   for(i = 0; i < NUM_GAME_FX; i++) {
     path = getPath(PATH_DATA, game_fx_names[i]);
     if(path) {
       Audio_LoadSample(path, i);
       free(path);
+#ifdef GLTRON_AMIGA
+      loadScreenItem(LS_EFFECTS, 1.0f);
+#endif
     } else {
       fprintf(stderr, "[error] can't load sound fx file %s\n",
 	     game_fx_names[i]);
@@ -119,9 +126,19 @@ void Sound_setup(void) {
 
   Audio_Init();
   Sound_loadFX();
+#ifdef GLTRON_AMIGA
+  Amiga_LoadTime("sound effects (Paula or AHI open)");
+#endif
   Audio_LoadPlayers();
   Sound_setFxVolume(getSettingf("fxVolume"));
+#ifdef GLTRON_AMIGA
+  loadScreenGroup(LS_SONG, 1.0f);
+#endif
   Sound_reloadTrack();
+#ifdef GLTRON_AMIGA
+  loadScreenItem(LS_SONG, 1.0f);
+  Amiga_LoadTime("song");
+#endif
   Sound_setMusicVolume(getSettingf("musicVolume"));
   Audio_Start();
 }

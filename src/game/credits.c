@@ -14,6 +14,10 @@ char *credits[] = {
   "              Tyler Esselstrom       Allen Bond",
   " Music:       Peter Hajba",
   " Sound:       Damon Law",
+#ifdef GLTRON_AMIGA
+  /* the 24th and last line the screen has room for (1.5 x vp_h / 36 apart) */
+  " Amiga Port:  Marcus Gerards",
+#endif
   "",
   "Additional Thanks to:",
   "Xavier Bouchoux     Mike Field      Steve Baker",

@@ -1,4 +1,5 @@
 #include "video/video.h"
+#include "video/loadscreen.h"
 #include "filesystem/path.h"
 #include "base/util.h"
 
@@ -31,6 +32,13 @@ void initArtpacks(void) {
 void loadArt(void) {
   char *path;
   char *artpack;
+#ifdef GLTRON_AMIGA
+  /* a screen restart or a new artpack loads the art and the fonts again:
+     the loading screen covers that too (at the start it runs already) */
+  int own = !loadScreenActive();
+  if(own)
+    loadScreenBegin(1, 0);
+#endif
 
 	runScript(PATH_SCRIPTS, "artpack.lua"); // load default art settings
 
@@ -47,7 +55,14 @@ void loadArt(void) {
   }
 
   initTexture(gScreen);
+#ifdef GLTRON_AMIGA
+  Amiga_LoadTime("art textures");
+#endif
   initFonts();
+#ifdef GLTRON_AMIGA
+  if(own)
+    loadScreenEnd();
+#endif
 }
 
 void reloadArt(void) {

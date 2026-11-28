@@ -8,7 +8,7 @@ Distribution: Aminet
 Requires:     driver/video/RadeonGL.lha or util/libs/PiStorm3D.lha, 68040+FPU
 Kurz:         GLTron-Lichtrenner fuer minigl.library
 
-GLTron for AmigaOS  --  @VERSION@  --  23.11.2026
+GLTron for AmigaOS  --  @VERSION@  --  28.11.2026
 
 
 WHAT IT IS
@@ -85,6 +85,7 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+1.0  a loading screen; the Amiga port in the credits screen
 0.10 the 16:9 screen sizes fit the screen (the picture sat too high)
 0.9  Shadow Type keeps the screen (PiStorm3D leaks on each new screen)
 0.8  music (libxmp-lite); 16:9 screen sizes; no crash when a menu item

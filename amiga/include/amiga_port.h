@@ -39,6 +39,18 @@ void Amiga_Exit(int rc);
 /* SDL_Delay */
 void Amiga_Delay(unsigned int ms);
 
+/* Test aid (amiga/system_amiga.c): with the variable GLTronLoadTimes set,
+ * each loading step prints its time since the program started */
+void Amiga_LoadTime(const char *step);
+
+/* the loading screen (src/video/loadscreen.c): its own millisecond clock
+   (the game's SystemGetElapsedTime stays untouched) and a present that is
+   not one of the game's frames (GLTronShot counts only those) */
+unsigned int Amiga_LoadClock(void);
+void Amiga_SwapLoadingFrame(void);
+/* is the variable set (test aids)? */
+int Amiga_VarSet(const char *name);
+
 /* the GL context is up (amiga/video_amiga.c) */
 int Amiga_VideoOpen(void);
 /* close the GL context and minigl.library, if open (exit paths) */

@@ -75,7 +75,7 @@ GAME_SRC := src/gltron.c \
               graphics_fx.c graphics_hud.c graphics_lights.c graphics_utility.c \
               graphics_world.c load_texture.c material.c model.c recognizer.c \
               screenshot.c skybox.c texture.c trail.c trail_geometry.c trail_render.c \
-              video.c visuals_2d.c)
+              video.c visuals_2d.c loadscreen.c)
 
 AMIGA_SRC := $(addprefix amiga/,main_amiga.c system_amiga.c video_amiga.c joy_amiga.c \
               directory_amiga.c init_amiga.c audio_amiga.c snd_paula.c stb_image_impl.c \

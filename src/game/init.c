@@ -3,16 +3,29 @@
 #include "game/gltron.h"
 #include "base/util.h"
 #include "scripting/scripting.h"
+#include "video/loadscreen.h"
+
+/* GLTron for AmigaOS: GLTronLoadTimes=1 prints each loading step's time
+   (Amiga_LoadTime, amiga/system_amiga.c), for a loading screen */
+#ifdef GLTRON_AMIGA
+#define LOAD_STEP(s) Amiga_LoadTime(s)
+#else
+#define LOAD_STEP(s)
+#endif
 
 void initSubsystems(int argc, const char *argv[]) {
 	initFilesystem(argc, argv);
 	initScripting();
 	init_c_interface();
+	LOAD_STEP("scripting (basics.lua, joystick.lua)");
 	initConfiguration(argc, argv);
+	LOAD_STEP("settings (config.lua, artpack.lua, GLTron.prefs)");
 	initGame();
+	LOAD_STEP("game structures");
 	initVideo();
 	initAudio();
 	initInput();
+	LOAD_STEP("input");
 }
 
 void initScripting(void) {
@@ -76,16 +89,32 @@ void initConfiguration(int argc, const char *argv[])
 }
 
 void initVideo(void) {
+#ifdef GLTRON_AMIGA
+	/* the loading screen (src/video/loadscreen.c): from the first textures
+	   to the song; the sound groups only when sound is on */
+	loadScreenBegin(0, gSettingsCache.playEffects || gSettingsCache.playMusic);
+#endif
 	videoInit();
 	runScript(PATH_SCRIPTS, "video.lua");
+	LOAD_STEP("video init (video.lua)");
 
 	initVideoData();
+	LOAD_STEP("video data");
 
 	consoleInit();
 	initArtpacks();
+	LOAD_STEP("artpack list");
 	runScript(PATH_SCRIPTS, "menu.lua");
 	runScript(PATH_SCRIPTS, "menu_functions.lua");
+	LOAD_STEP("menus (menu.lua, menu_functions.lua)");
   setupDisplay(gScreen);
+	LOAD_STEP("display (screen open, fonts, art textures)");
+#ifdef GLTRON_AMIGA
+	/* GLTron for AmigaOS: the models after the screen is open, under the
+	   loading screen (upstream loads them in initVideoData) */
+	loadModels();
+	LOAD_STEP("models");
+#endif
 }
 
 void initAudio(void) {
@@ -93,7 +122,12 @@ void initAudio(void) {
 	runScript(PATH_SCRIPTS, "audio.lua");
   /* probe for artpacks & songs */
   Sound_initTracks();
+	LOAD_STEP("audio init, track list");
   Sound_setup();
+	LOAD_STEP("sound (effects, song)");
+#ifdef GLTRON_AMIGA
+	loadScreenEnd();
+#endif
 }
 	
 void initGame(void) {

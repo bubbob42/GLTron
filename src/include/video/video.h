@@ -218,6 +218,9 @@ extern void ftxRenderString(FontTex *ftx, const char *string, int len);
 extern void doTrail(segment2 *t, int value);
 
 extern void initDisplay(Visual *d, int type, int p, int onScreen);
+#ifdef GLTRON_AMIGA
+extern void loadModels(void);
+#endif
 extern void changeDisplay(int view);
 extern void updateDisplay(int vpType); 
 /* vp types defined in data.h */
