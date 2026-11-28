@@ -12,6 +12,8 @@ upstream `README` is the game's own documentation.
 
 Status: 1.0. See "State" below.
 
+Source and releases: https://github.com/bubbob42/GLTron
+
 ## Requirements
 
 - AmigaOS 3.x, a **68040 or 68060 with FPU** (the build is 68060 code: a

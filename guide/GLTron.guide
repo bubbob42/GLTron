@@ -285,15 +285,17 @@ icon pack, by his permission.
 
 GLTron and this port are under the @{b}GNU General Public License@{ub},
 version 2 or later (COPYING); the complete source is in the archive's
-Source drawer. Lua 5.0 is under its own MIT-style licence, stb_image is
-public domain or MIT, and @{b}libxmp-lite@{ub} (Claudio Matsuoka and
-Hipolito Carraro Jr), which plays the music, is under the MIT licence.
+Source drawer and at https://github.com/bubbob42/GLTron. Lua 5.0 is
+under its own MIT-style licence, stb_image is public domain or MIT, and
+@{b}libxmp-lite@{ub} (Claudio Matsuoka and Hipolito Carraro Jr), which
+plays the music, is under the MIT licence.
 
 @{b}Made with AI@{ub}: this port was made with the help of AI. Claude, an
 AI model by Anthropic, wrote the Amiga layer, the changes, the tests and
 this documentation.
 
-The Amiga port: Marcus Gerards.
+The Amiga port: Marcus Gerards. Source and new versions:
+https://github.com/bubbob42/GLTron
 @endnode
 
 @node History "History"
