@@ -2,13 +2,13 @@ Short:        GLTron light cycles for minigl.library
 Uploader:     marcus.gerards@googlemail.com (Marcus Gerards)
 Author:       A. Umbach and contributors (GLTron), M. Gerards (Amiga port)
 Type:         game/actio
-Version:      0.10
+Version:      1.0
 Architecture: m68k-amigaos >= 3.1
 Distribution: Aminet
 Requires:     driver/video/RadeonGL.lha or util/libs/PiStorm3D.lha, 68040+FPU
 Kurz:         GLTron-Lichtrenner fuer minigl.library
 
-GLTron for AmigaOS  --  0.10  --  23.11.2026
+GLTron for AmigaOS  --  1.0  --  28.11.2026
 
 
 WHAT IT IS
@@ -73,7 +73,8 @@ his permission.
 LICENCE
 
 GNU General Public License version 2 or later, as GLTron (COPYING); the
-complete source is in the archive's Source drawer. The music is played by
+complete source is in the archive's Source drawer and at
+https://github.com/bubbob42/GLTron. The music is played by
 libxmp-lite (Claudio Matsuoka and Hipolito Carraro Jr, MIT licence).
 
 
@@ -85,6 +86,7 @@ wrote the Amiga layer, the changes, the tests and the documentation.
 
 HISTORY
 
+1.0  a loading screen; the Amiga port in the credits screen
 0.10 the 16:9 screen sizes fit the screen (the picture sat too high)
 0.9  Shadow Type keeps the screen (PiStorm3D leaks on each new screen)
 0.8  music (libxmp-lite); 16:9 screen sizes; no crash when a menu item
