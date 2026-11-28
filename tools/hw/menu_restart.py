@@ -103,8 +103,12 @@ def main():
             open(os.path.join(g.OUT, name), 'wb').write(data)
             print('=== ' + name)
             print(data.decode('latin-1', 'replace').replace('\r', '\n')[-2500:])
+            if done:
+                g.drop(a, '%s/%s' % (DEST, name))
         except Exception as err:
             print('could not read %s: %s' % (name, err))
+    if done:
+        g.drop(a, DEST + '/run', DEST + '/done')
 
 
 if __name__ == '__main__':

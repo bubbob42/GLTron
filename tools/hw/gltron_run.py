@@ -148,6 +148,19 @@ def get_file(a, path):
     return fetch_big(a, path)
 
 
+def drop(a, *paths):
+    """Delete what a run left on the Amiga once it is fetched: thousands of
+    files left over in one drawer made Workbench run out of chip memory
+    (MiniGL, 2026-11-25). A failed delete is only reported."""
+    names = ' '.join('"%s"' % p for p in paths)
+    try:
+        rc, out = a.exec_command('Delete >NIL: %s QUIET' % names, timeout=30)
+        if rc != 0:
+            print('could not delete %s (rc %d) %s' % (names, rc, out.strip()))
+    except Exception as e:
+        print('could not delete %s: %s' % (names, e))
+
+
 def fetch_big(a, path):
     """A file of the Amiga's, in SEG-byte parts with pauses: one long
     read_file killed the A4000D's network three times on 2026-11-11 (USB
@@ -322,14 +335,19 @@ def main():
             data = fetch_big(a, '%s/%s.prof' % (DEST, tag))
             open(os.path.join(OUT, tag + '.prof'), 'wb').write(data)
             print('profile', os.path.join(OUT, tag + '.prof'), len(data))
+            drop(a, '%s/%s.prof' % (DEST, tag))
         except Exception as e:
             print('no profile', e)
+    # each file is deleted on the Amiga once it is saved here; a run that did
+    # not finish keeps everything (GLTron may still be writing)
     for f in ('%s.out' % tag, '%s-lib.log' % tag):
         try:
             data = get_file(a, DEST + '/' + f)
             open(os.path.join(OUT, f), 'wb').write(data)
             print('===', f)
             print(data.decode('latin-1').replace('\r', '\n'))
+            if done:
+                drop(a, DEST + '/' + f)
         except Exception as e:
             print('no', f, e)
     if shot and done:
@@ -340,8 +358,11 @@ def main():
             path = os.path.join(OUT, '%s-%s' % (tag, name))
             open(path, 'wb').write(data)
             print('shot', path)
+            drop(a, DEST + '/' + name)
         except Exception as e:
             print('no shot', e)
+    if done:
+        drop(a, DEST + '/run', DEST + '/done')
 
 
 if __name__ == '__main__':

@@ -151,5 +151,21 @@ check('upload of dist/GLTron: %d files identical, writes <= 50 KB (%d), lines <=
       % (len(want), a.max_write, a.max_cmd),
       a.fs == want and a.max_write <= SEG and a.max_cmd <= 200)
 
+# drop(): what a run leaves is deleted once fetched, nothing else
+a = FakeAmiga()
+tag = 'h-fix-1920x1080-ultra'
+made = [g.DEST + '/' + n for n in ('%s.out' % tag, '%s-lib.log' % tag, '%s.prof' % tag,
+                                   'GLTronShot-110.bmp', 'run', 'done')]
+for p in made:
+    a.fs[p] = b'x'
+a.fs[g.DEST + '/GLTron'] = b'program'
+a.fs[g.DEST + '/GLTron.prefs'] = b'the user\'s settings'
+for p in made[:4]:
+    g.drop(a, p)
+g.drop(a, g.DEST + '/run', g.DEST + '/done')
+check('drop deletes the run\'s files only, lines <= 200 (%d), left: %s'
+      % (a.max_cmd, sorted(a.fs)),
+      sorted(a.fs) == [g.DEST + '/GLTron', g.DEST + '/GLTron.prefs'] and a.max_cmd <= 200)
+
 print('FAILURES: %d' % fails)
 sys.exit(1 if fails else 0)
